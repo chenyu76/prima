@@ -1,9 +1,12 @@
-%------------------------------------------------------------------------------------%
-% This file is translated from Fortran by 42mp on 2026-12.                           %
-% 42mp is a Fortran-to-Matlab translator by CHEN Yu and ZHANG Zaikun.                %
-% The fortran version is from PRIMA (https://libprima.net) with git commit 1d76fb88. %
-% Check https://github.com/chenyu76/42mp for more information about the translator.  %
-%------------------------------------------------------------------------------------%
+%------------------------------------------------------------------------------------------------%
+% This file is part of the PRIMA package translated from Fortran by UNTITLED on 2026-12. The     %
+% translation is based on the Fortran version at https://libprima.net with git commit 1d76fb88.  %
+% The translated code is supposed to be human readable. However, note that the comments are      %
+% copied directly from the Fortran code and may not correspond to the translated code precisely. %
+%                                                                                                %
+% UNTITLED is a Fortran-to-Matlab translator by CHEN Yu and ZHANG Zaikun. Check                  %
+% https://github.com/chenyu76/UNTITLED for more information about the translator.                %
+%------------------------------------------------------------------------------------------------%
 classdef powalg_mod
     %--------------------------------------------------------------------------------------------------%
     % This module provides some Powell-style linear algebra procedures.
