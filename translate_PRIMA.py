@@ -36,7 +36,7 @@ def format_date_and_commit(text: str) -> str:
 
 FILE_PREAMBLE = wrap_as_comment(format_date_and_commit("""
 This file is translated from Fortran by 42mp on {date}.
-42mpis a Fortran-to-Matlab translator by CHEN Yu and ZHANG Zaikun.
+42mp is a Fortran-to-Matlab translator by CHEN Yu and ZHANG Zaikun.
 The fortran version is from PRIMA (https://libprima.net) with git commit {commit}.
 Check https://github.com/chenyu76/42mp for more information about the translator.
 """.strip()))
