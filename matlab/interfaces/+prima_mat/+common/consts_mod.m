@@ -120,7 +120,7 @@ classdef consts_mod
 
 
 
-            obj.DEBUGGING = true; % Whether we are in debugging mode
+            obj.DEBUGGING = prima_mat.common.debug_state(); % Whether we are in debugging mode
             obj.IK_DFT = 4; % Default integer kind
             obj.RP_DFT = 4; % Default real kind
 

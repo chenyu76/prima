@@ -239,5 +239,4 @@ if __name__ == "__main__":
     if preprocess_dir.exists():
         shutil.rmtree(preprocess_dir)
 
-    if prima_mode:
-        postprocess(package_name)
+    postprocess(package_name, prima_mode)

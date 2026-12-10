@@ -19,12 +19,34 @@ end
 """
 
 
-def postprocess(package_name):
+def postprocess(package_name, is_prima_mode=True):
+    configure_debugging(package_name)
+    if is_prima_mode:
+        replace_debugging_references(package_name)
+        remove_mods_imported(package_name, ["consts_mod"])
+        remove_mods_file(package_name, ["consts_mod"])
+        replace_maxpow10_references(package_name)
+
+
+def configure_debugging(package_name):
+    """Share runtime debug state with the interfaces in either translation mode."""
     generate_debug_state_function(package_name)
-    replace_debugging_references(package_name)
-    remove_mods_imported(package_name, ["consts_mod"])
-    remove_mods_file(package_name, ["consts_mod"])
-    replace_maxpow10_references(package_name)
+    consts_path = (
+        Path(__file__).parent
+        / "matlab"
+        / "interfaces"
+        / f"+{package_name}"
+        / "+common"
+        / "consts_mod.m"
+    )
+    if consts_path.exists():
+        text = consts_path.read_text(encoding="utf-8")
+        text = re.sub(
+            r"obj\.DEBUGGING = [^;\n]+;",
+            f"obj.DEBUGGING = {package_name}.common.debug_state();",
+            text,
+        )
+        consts_path.write_text(text, encoding="utf-8")
 
 
 def remove_mods_imported(package_name, mod_list):

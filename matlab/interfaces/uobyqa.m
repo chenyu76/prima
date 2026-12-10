@@ -297,9 +297,9 @@ else
             % In C MEX, however, we have mxGetLogicals.
         else
             % Call the pure MATLAB code
-            previous_debug = prima_mat.common.consts_mod.debug_mode(debug_flag);
+            previous_debug = prima_mat.common.debug_state(debug_flag);
             debug_cleanup = onCleanup( ...
-                @() prima_mat.common.consts_mod.debug_mode(previous_debug));
+                @() prima_mat.common.debug_state(previous_debug));
             uo = prima_mat.uobyqa.uobyqa_mod();
             [x, fx, nf, xhist, fhist, exitflag] = uo.uobyqa( ...
                 fun, x0, 'rhobeg', rhobeg, 'rhoend', rhoend, ...

@@ -458,9 +458,9 @@ else % The problem turns out 'normal' during preprima
             calcfc_matlab = @(x, constr_in) cobyla_calfc_matlab(x, constr_in, fun, nonlcon);
             m_nlcon = m_nlcineq + 2*m_nlceq;
 
-            previous_debug = prima_mat.common.consts_mod.debug_mode(debug_flag);
+            previous_debug = prima_mat.common.debug_state(debug_flag);
             debug_cleanup = onCleanup( ...
-                @() prima_mat.common.consts_mod.debug_mode(previous_debug));
+                @() prima_mat.common.debug_state(previous_debug));
             co = prima_mat.cobyla.cobyla_mod();
             [x, fx, constrviolation, nlconstr, nf, xhist, fhist, chist, nlchist, exitflag] = ...
                 co.cobyla(calcfc_matlab, m_nlcon, x0, ...

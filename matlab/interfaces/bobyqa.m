@@ -351,9 +351,9 @@ else % The problem turns out 'normal' during preprima
             % In C MEX, however, we have mxGetLogicals.
         else
             % Call the pure MATLAB code
-            previous_debug = prima_mat.common.consts_mod.debug_mode(debug_flag);
+            previous_debug = prima_mat.common.debug_state(debug_flag);
             debug_cleanup = onCleanup( ...
-                @() prima_mat.common.consts_mod.debug_mode(previous_debug));
+                @() prima_mat.common.debug_state(previous_debug));
             bo = prima_mat.bobyqa.bobyqa_mod();
             [x, fx, nf, xhist, fhist, exitflag] = bo.bobyqa( ...
                 fun, x0, 'xl', lb, 'xu', ub, ...

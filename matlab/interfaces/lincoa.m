@@ -380,9 +380,9 @@ else % The problem turns out 'normal' during preprima
             % In C MEX, however, we have mxGetLogicals.
         else
             % Call the pure MATLAB code
-            previous_debug = prima_mat.common.consts_mod.debug_mode(debug_flag);
+            previous_debug = prima_mat.common.debug_state(debug_flag);
             debug_cleanup = onCleanup( ...
-                @() prima_mat.common.consts_mod.debug_mode(previous_debug));
+                @() prima_mat.common.debug_state(previous_debug));
             lo = prima_mat.lincoa.lincoa_mod();
             [x, fx, constrviolation, nf, xhist, fhist, chist, exitflag] = lo.lincoa( ...
                 fun, x0, 'Aineq', Aineq, 'bineq', bineq, 'Aeq', Aeq, 'beq', beq, ...
