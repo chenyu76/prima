@@ -85,8 +85,6 @@ classdef infnan_mod
         function varargout = is_nan(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.is_nan_sp(varargin{:});
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.is_nan_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.is_nan_qp(varargin{:});
             end
@@ -144,18 +142,18 @@ classdef infnan_mod
         function y = is_nan_sp(obj, x)
             %y = ((.not. (x <= huge_value(x) .and. x >= -huge_value(x)))) .and. (.not. abs(x) > huge_value(x))
             %y = (.not. is_finite(x) .and. .not. (abs(x) > huge_value(x))) .or. y
-            y = ~obj.inf_obj.is_finite_sp(x) & ~obj.inf_obj.is_inf_sp(x);
+            y = ~isfinite(x) & ~isinf(x);
             y = ...
-                ~obj.inf_obj.is_inf_sp(x) ...
+                ~isinf(x) ...
                 & ~(x <= obj.huge_obj.huge_value_sp() & x >= -obj.huge_obj.huge_value_sp()) | y;
         end
 
         function y = is_nan_dp(obj, x)
             %y = ((.not. (x <= huge_value(x) .and. x >= -huge_value(x)))) .and. (.not. abs(x) > huge_value(x))
             %y = (.not. is_finite(x) .and. .not. (abs(x) > huge_value(x))) .or. y
-            y = ~obj.inf_obj.is_finite_sp(x) & ~obj.inf_obj.is_inf_sp(x);
+            y = ~isfinite(x) & ~isinf(x);
             y = ...
-                ~obj.inf_obj.is_inf_sp(x) ...
+                ~isinf(x) ...
                 & ~(x <= obj.huge_obj.huge_value_sp() & x >= -obj.huge_obj.huge_value_sp()) | y;
         end
 
@@ -166,9 +164,9 @@ classdef infnan_mod
         function y = is_nan_qp(obj, x)
             %y = ((.not. (x <= huge_value(x) .and. x >= -huge_value(x)))) .and. (.not. abs(x) > huge_value(x))
             %y = (.not. is_finite(x) .and. .not. (abs(x) > huge_value(x))) .or. y
-            y = ~obj.inf_obj.is_finite_sp(x) & ~obj.inf_obj.is_inf_sp(x);
+            y = ~isfinite(x) & ~isinf(x);
             y = ...
-                ~obj.inf_obj.is_inf_sp(x) ...
+                ~isinf(x) ...
                 & ~(x <= obj.huge_obj.huge_value_sp() & x >= -obj.huge_obj.huge_value_sp()) | y;
         end
 

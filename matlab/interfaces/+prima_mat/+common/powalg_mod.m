@@ -106,17 +106,11 @@ classdef powalg_mod
 
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
-            % C(M)
 
-            % In-outputs
-            % Q(M, M)
             % MIN(M, N+1) <= SIZE(Rdiag) <= M
 
-            % Local variables
             srname = "QRADD_RDIAG";
             cqa = NaN(size(Q, 2), 1);
             %------------------------------------------------------------%
@@ -125,10 +119,8 @@ classdef powalg_mod
             tol = NaN; % Debugging only
             %------------------------------------------------------------%
 
-            % Sizes
             m = size(Q, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 0 && n <= m, "0 <= N <= M", srname); % N = 0 is possible.
                 debug_obj.assert(numel(c) == m, "SIZE(C) == M", srname);
@@ -136,19 +128,15 @@ classdef powalg_mod
                                  "MIN(M, N+1) <= SIZE(Rdiag) <= M", srname);
                 debug_obj.assert(size(Q, 1) == m && size(Q, 2) == m, "SIZE(Q) == [M, M]", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(12, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(m + 1)));
+                            fortran.power(10.0, min(12, consts_obj.MAXPOW10)) * eps ...
+                            * double(m + 1)));
                 debug_obj.assert(linalg_obj.isorth(Q, 'tol', tol), ...
                                  "The columns of Q are orthonormal", srname); % Costly!
                 Qsave = Q(:, 1:n); % For debugging only
                 Rdsave = Rdiag(1:n); % For debugging only
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             nsave = n; % Needed for debugging (only).
 
@@ -156,8 +144,7 @@ classdef powalg_mod
             % This may not be the best choice if the subroutine is used in other contexts, e.g., LINCOA.
             cq = linalg_obj.matprod12(c, Q);
             cqa(:) = linalg_obj.matprod12(abs(c), abs(Q));
-            cq(linalg_obj.trueloc(linalg_obj.isminor1(cq, cqa))) = ...
-                consts_obj.ZERO; %%MATLAB: cq(isminor(cq, cqa)) = zero
+            cq(linalg_obj.trueloc(linalg_obj.isminor1(cq, cqa))) = 0.0;
 
             % Update Q so that the columns of Q(:, N+2:M) are orthogonal to C. This is done by applying a 2D
             % Givens rotation to Q(:, [K, K+1]) from the right to zero C'*Q(:, K+1) out for K = N+1, ..., M-1
@@ -178,7 +165,7 @@ classdef powalg_mod
             % The two IFs cannot be merged as Fortran may evaluate CQ(N+1) even if N>=M, leading to a SEGFAULT.
             if n < m
                 % Powell's condition for the following IF: CQ(N+1) /= 0.
-                if abs(cq(n + 1)) > fortran.power(consts_obj.EPS, 2) ...
+                if abs(cq(n + 1)) > fortran.power(eps, 2) ...
                    && ~linalg_obj.isminor0(cq(n + 1), cqa(n + 1))
                     n = n + 1;
                 end
@@ -190,11 +177,6 @@ classdef powalg_mod
                 Rdiag(n) = cq(n); % Indeed, RDIAG(N) = INPROD(C, Q(:, N))
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= nsave && n <= min(nsave + 1, m), ...
                                  "NSAV <= N <= MIN(NSAV + 1, M)", srname);
@@ -209,7 +191,7 @@ classdef powalg_mod
                 debug_obj.assert(all(abs(Rdiag(1:n - 1) - Rdsave(1:n - 1)) <= 0, 'all'), ...
                                  "Rdiag(1:N-1) is unchanged", srname);
 
-                if n < m && infnan_obj.is_finite_sp(linalg_obj.p_norm(c))
+                if n < m && isfinite(linalg_obj.p_norm(c))
                     debug_obj.assert(linalg_obj.p_norm(linalg_obj.matprod12(c, Q(:, n + 1:m))) ...
                                      <= max(tol, tol * linalg_obj.p_norm(c)), ...
                                      "C^T*Q(:, N+1:M) == 0", srname);
@@ -217,8 +199,7 @@ classdef powalg_mod
                 if n >= 1 % N = 0 is possible.
                     debug_obj.assert(abs(linalg_obj.inprod(c, Q(:, n)) - Rdiag(n)) ...
                                      <= max(tol, tol * linalg_obj.inprod(abs(c), abs(Q(:, n)))) ...
-                                     || ~infnan_obj.is_finite_sp(Rdiag(n)), ...
-                                     "C^T*Q(:, N) == Rdiag(N)", srname);
+                                     || ~isfinite(Rdiag(n)), "C^T*Q(:, N) == Rdiag(N)", srname);
                 end
             end
         end
@@ -238,14 +219,9 @@ classdef powalg_mod
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
-            % C(M)
 
-            % In-outputs
-            % Q(M, M)
             % R(M, :), N+1 <= SIZE(R, 2) <= M
 
-            % Local variables
             srname = "QRADD_RFULL";
             %------------------------------------------------------------%
             Anew = NaN(size(Q, 1), n + 1); % Debugging only
@@ -254,7 +230,6 @@ classdef powalg_mod
             tol = NaN; % Debugging only
             %------------------------------------------------------------%
 
-            % Sizes
             m = size(Q, 1);
 
             if consts_obj.DEBUGGING
@@ -265,10 +240,10 @@ classdef powalg_mod
                 debug_obj.assert(size(R, 2) >= n + 1 && size(R, 2) <= m, ...
                                  "N+1 <= SIZE(R, 2) <= M", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(8, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(m + 1)));
+                            fortran.power(10.0, min(8, consts_obj.MAXPOW10)) * eps ...
+                            * double(m + 1)));
                 debug_obj.assert(linalg_obj.isorth(Q, 'tol', tol), ...
                                  "The columns of Q are orthogonal", srname);
                 debug_obj.assert(linalg_obj.istriu(R), "R is upper triangular", srname);
@@ -346,14 +321,9 @@ classdef powalg_mod
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
-            % A(M, N)
 
-            % In-outputs
             % Q(M, :), N <= SIZE(Q, 2) <= M
-            % Rdiag(N)
 
-            % Local variables
             srname = "QREXC_RDIAG";
             %------------------------------------------------------------%
             Anew = NaN(size(A, 1), size(A, 2)); % Debugging only
@@ -363,11 +333,9 @@ classdef powalg_mod
             tol = NaN; % Debugging only
             %------------------------------------------------------------%
 
-            % Sizes
             m = size(A, 1);
             n = size(A, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && n <= m, "1 <= N <= M", srname);
                 debug_obj.assert(i >= 1 && i <= n, "1 <= i <= N", srname);
@@ -375,19 +343,15 @@ classdef powalg_mod
                 debug_obj.assert(size(Q, 1) == m && size(Q, 2) >= n && size(Q, 2) <= m, ...
                                  "SIZE(Q, 1) == M, N <= SIZE(Q, 2) <= M", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(8, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(m + 1)));
+                            fortran.power(10.0, min(8, consts_obj.MAXPOW10)) * eps ...
+                            * double(m + 1)));
                 debug_obj.assert(linalg_obj.isorth(Q, 'tol', tol), ...
                                  "The columns of Q are orthonormal", srname); % Costly!
                 Qsave = Q; % For debugging only.
                 Rdsave = Rdiag(1:i); % For debugging only.
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if i <= 0 || i >= n
                 % Only I == N is really needed, as 1 <= I <= N unless the input is wrong.
@@ -421,17 +385,11 @@ classdef powalg_mod
 
             % Calculate RDIAG(I:N) from scratch.
             Rdiag(i:n - 1) = arrayfun(@(k) linalg_obj.inprod(Q(:, k), A(:, k + 1)), (i:n - 1)');
-            %%MATLAB: Rdiag(i:n-1) = sum(Q(:, i:n-1) .* A(:, i+1:n), 1);  % Row vector
             Rdiag(n) = ...
                 linalg_obj.inprod(Q(:, n), ...
                                   A(:, ...
                                     i)); % Calculate RDIAG(N) from scratch. See the comments above.
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(Rdiag) == n, "SIZE(Rdiag) == N", srname);
                 debug_obj.assert(size(Q, 1) == m && size(Q, 2) >= n && size(Q, 2) <= m, ...
@@ -459,7 +417,6 @@ classdef powalg_mod
                                                                                                      k))), ...
                                                                      (1:n)'))), ...
                                  "Rdiag == diag(Q^T*Anew)", srname);
-                %%MATLAB: norm(diag(QtAnew) - Rdiag) <= max(tol, tol * norm(sum(abs(Q(:, 1:n)) .* abs(Anew), 1)))
             end
         end
 
@@ -479,13 +436,10 @@ classdef powalg_mod
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
 
-            % In-outputs
             % Q(M, :), SIZE(Q, 2) <= M
             % R(:, N), SIZE(R, 1) >= N
 
-            % Local variables
             srname = "QREXC_RFULL";
             %------------------------------------------------------------%
             Anew = NaN(size(Q, 1), size(R, 2)); % Debugging only
@@ -494,11 +448,9 @@ classdef powalg_mod
             tol = NaN; % Debugging only
             %------------------------------------------------------------%
 
-            % Sizes
             m = size(Q, 1);
             n = size(R, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && n <= m, "1 <= N <= M", srname);
                 debug_obj.assert(i >= 1 && i <= n, "1 <= I <= N", srname);
@@ -508,10 +460,10 @@ classdef powalg_mod
                 debug_obj.assert(size(R, 1) >= n && size(R, 1) <= m, "N <= SIZE(R, 1) <= M", ...
                                  srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(8, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(m + 1)));
+                            fortran.power(10.0, min(8, consts_obj.MAXPOW10)) * eps ...
+                            * double(m + 1)));
                 debug_obj.assert(linalg_obj.isorth(Q, 'tol', tol), ...
                                  "The columns of Q are orthogonal", srname);
                 debug_obj.assert(linalg_obj.istriu(R), "R is upper triangular", srname);
@@ -524,10 +476,6 @@ classdef powalg_mod
                 Qsave = Q; % For debugging only.
                 Rsave = R(:, 1:i); % For debugging only.
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if i <= 0 || i >= n
                 % Only I == N is really needed, as 1 <= I <= N unless the input is wrong.
@@ -563,7 +511,7 @@ classdef powalg_mod
                 % %R(:, [K, K + 1_IK]) = R(:, [K + 1_IK, K])  ! No need for R(K+2:, [K, K+1]) = 0
 
                 % Revise R([K, K+1], K). Changes nothing in theory but seems good for the practical performance.
-                R([k, k + 1], k) = [hypt, consts_obj.ZERO];
+                R([k, k + 1], k) = [hypt, 0.0];
 
                 %----------------------------------------------------------------------------------------------%
                 % The following code performs the update without exchanging columns K and K+1 of Q or rows K and
@@ -581,11 +529,6 @@ classdef powalg_mod
                 %----------------------------------------------------------------------------------------------%
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(Q, 2) == size(R, 1), "SIZE(Q, 2) == SIZE(R, 1)", srname);
                 debug_obj.assert(size(Q, 2) >= n && size(Q, 2) <= m, "N <= SIZE(Q, 2) <= M", ...
@@ -627,36 +570,25 @@ classdef powalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
-            % D(N)
-            % XPT(N, NPT)
-            % GQ(N)
-            % PQ(NPT)
-            % HQ(N, N)
 
-            % Output
 
-            % Local variable
             srname = "QUADINC_D0";
             dxpt = NaN(size(pq));
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'hq', NaN);
             parse(ipObj, varargin{:});
             hq = ipObj.Results.hq;
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1, "N >= 1", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(numel(gq) == n, "SIZE(GQ) = N", srname);
                 debug_obj.assert(numel(pq) == npt, "SIZE(PQ) = NPT", srname);
                 if ~ismember('hq', ipObj.UsingDefaults)
@@ -664,10 +596,6 @@ classdef powalg_mod
                                      "HQ is an NxN symmetric matrix", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             %--------------------------------------------------------------------------------------------------%
             % The following is Powell's scheme in LINCOA.
@@ -699,26 +627,13 @@ classdef powalg_mod
             %--------------------------------------------------------------------------------------------------%
             dxpt(:) = linalg_obj.matprod12(d, xpt);
             if ismember('hq', ipObj.UsingDefaults)
-                qinc = ...
-                    linalg_obj.inprod(d, gq) ...
-                    + consts_obj.HALF * linalg_obj.inprod(dxpt, pq .* dxpt);
+                qinc = linalg_obj.inprod(d, gq) + 0.5 * linalg_obj.inprod(dxpt, pq .* dxpt);
             else
                 qinc = ...
-                    linalg_obj.inprod(d, gq + consts_obj.HALF * linalg_obj.matprod21(hq, d)) ...
-                    + consts_obj.HALF * linalg_obj.inprod(dxpt, pq .* dxpt);
+                    linalg_obj.inprod(d, gq + 0.5 * linalg_obj.matprod21(hq, d)) ...
+                    + 0.5 * linalg_obj.inprod(dxpt, pq .* dxpt);
             end
-            %%MATLAB:
-            %%if nargin >= 5
-            %%    qinc = d'*(gq + 0.5*hq*d) + 0.5*dxpt'*(pq*dxpt);
-            %%else
-            %%    qinc = d'*gq + 0.5*dxpt'*(pq*dxpt);
-            %%end
             %--------------------------------------------------------------------------------------------------%
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -732,24 +647,15 @@ classdef powalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "QUADINC_GHV";
             w = NaN(size(ghv));
 
-            % Sizes
             n = numel(x);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(d) == n, "SIZE(D) = N", srname);
                 debug_obj.assert(numel(ghv) == n * (n + 3) / 2, "SIZE(GHV) = N*(N+3)/2", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             s = x + d;
 
@@ -757,15 +663,10 @@ classdef powalg_mod
             for j = 1:n
                 ih = n + (j - 1) * j / 2;
                 w(ih + 1:ih + j) = d(1:j) * s(j) + d(j) * x(1:j);
-                w(ih + j) = consts_obj.HALF * w(ih + j);
+                w(ih + j) = 0.5 * w(ih + j);
             end
 
             qinc = linalg_obj.inprod(ghv, w);
-
-            %====================%
-            % Calculation ends   %
-            %====================%
-
         end
 
 
@@ -781,26 +682,15 @@ classdef powalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
-            % FVAL(NPT)
-            % XPT(N, NPT)
-            % GQ(N)
-            % PQ(NPT)
-            % HQ(N, N)
 
-            % Outputs
 
-            % Local variables
             srname = "ERRQUAD";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'kref', NaN);
             parse(ipObj, varargin{:});
@@ -808,10 +698,9 @@ classdef powalg_mod
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1, "N >= 1", srname);
                 debug_obj.assert(numel(fval) == npt, "SIZE(FVAL) == NPT", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fval) ...
-                                      | infnan_obj.is_posinf_sp(fval), 'all'), ...
-                                 "FVAL is not NaN/+Inf", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(~any(isnan(fval) | fval == Inf, 'all'), "FVAL is not NaN/+Inf", ...
+                                 srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(numel(gq) == n, "SIZE(GQ) == N", srname);
                 debug_obj.assert(numel(pq) == npt, "SIZE(PQ) == NPT", srname);
                 debug_obj.assert(size(hq, 1) == n && linalg_obj.issymmetric(hq), ...
@@ -821,10 +710,6 @@ classdef powalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if ismember('kref', ipObj.UsingDefaults)
                 qval = arrayfun(@(k) obj.quadinc_d0(xpt(:, k), xpt, gq, pq, 'hq', hq), (1:npt)');
             else
@@ -832,23 +717,13 @@ classdef powalg_mod
                     arrayfun(@(k) obj.quadinc_d0(xpt(:, k) - xpt(:, kref), xpt, gq, pq, ...
                                                  'hq', hq), (1:npt)');
             end
-            %%MATLAB:
-            %%if nargin >= 5
-            %%    qval = cellfun(@(x) quadinc(x, xpt, gq, pq, hq), num2cell(xpt - xpt(:, kref), 1));  % Row vector
-            %%    % xpt - xpt(:, kref): Implicit expansion
-            %%else
-            %%    qval = cellfun(@(x) quadinc(x, xpt, gq, pq, hq), num2cell(xpt, 1));  % Row vector
-            %%end
-            if all(infnan_obj.is_finite_sp(qval), 'all')
+            if all(isfinite(qval), 'all')
                 fmq = fval - qval;
-                err = (max(fmq) - min(fmq)) / max([consts_obj.ONE; abs(fval)], [], 'all');
+                err = (max(fmq) - min(fmq)) / max([1.0; abs(fval)], [], 'all');
             else
-                err = consts_obj.REALMAX;
+                err = realmax;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
             %
         end
 
@@ -860,26 +735,16 @@ classdef powalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
-            % X(N)
-            % XPT(N, NPT)
-            % PQ(NPT)
-            % HQ(N, N)
 
-            % Outputs
             y = NaN(size(x));
 
-            % Local variables
             srname = "HESS_MUL";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'hq', NaN);
             parse(ipObj, varargin{:});
@@ -887,17 +752,13 @@ classdef powalg_mod
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1, "N >= 1", srname);
                 debug_obj.assert(numel(x) == n, "SIZE(Y) == N", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(numel(pq) == npt, "SIZE(PQ) == NPT", srname);
                 if ~ismember('hq', ipObj.UsingDefaults)
                     debug_obj.assert(size(hq, 1) == n && linalg_obj.issymmetric(hq), ...
                                      "HQ is an NxN symmetric matrix", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             %--------------------------------------------------------------------------------%
             %----------! y = matprod(hq, x) + matprod(xpt, pq * matprod(x, xpt)) !-----------%
@@ -908,11 +769,6 @@ classdef powalg_mod
                     y = y + hq(:, j) * x(j);
                 end
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -926,33 +782,20 @@ classdef powalg_mod
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "OMEGA_COL";
             zk = NaN(size(zmat, 2), 1);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
                 debug_obj.assert(k >= 1 && idz <= size(zmat, 1), "1 <= K <= SIZE(ZMAT, 1)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             zk(:) = zmat(k, :);
             zk(1:idz - 1) = -zk(1:idz - 1);
             y = linalg_obj.matprod21(zmat, zk);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -966,32 +809,19 @@ classdef powalg_mod
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "OMEGA_MUL";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
                 debug_obj.assert(numel(x) == size(zmat, 1), "SIZE(X) == SIZE(ZMAT, 1)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             xz = linalg_obj.matprod12(x, zmat);
             xz(1:idz - 1) = -xz(1:idz - 1);
             y = linalg_obj.matprod21(zmat, xz);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -1005,14 +835,10 @@ classdef powalg_mod
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "OMEGA_INPROD";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
@@ -1020,19 +846,10 @@ classdef powalg_mod
                 debug_obj.assert(numel(y) == size(zmat, 1), "SIZE(Y) == SIZE(ZMAT, 1)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             xz = linalg_obj.matprod12(x, zmat);
             xz(1:idz - 1) = -xz(1:idz - 1);
             yz = linalg_obj.matprod12(y, zmat);
             p = linalg_obj.inprod(xz, yz);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -1046,14 +863,10 @@ classdef powalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ERRH";
             A = NaN(size(xpt, 2));
             e = NaN(3);
@@ -1062,11 +875,9 @@ classdef powalg_mod
             V = NaN(size(xpt, 1), size(xpt, 2));
             t = NaN(size(xpt, 2), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1, "N >= 1", srname);
                 debug_obj.assert(npt >= n + 2, "NPT >= N + 2", srname);
@@ -1077,19 +888,15 @@ classdef powalg_mod
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT-N-1]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            A(:) = consts_obj.HALF * fortran.power(linalg_obj.matprod22(xpt.', xpt), 2);
+            A(:) = 0.5 * fortran.power(linalg_obj.matprod22(xpt.', xpt), 2);
             Omega(:) = ...
                 -linalg_obj.matprod22(zmat(:, 1:idz - 1), zmat(:, 1:idz - 1).') ...
                 + linalg_obj.matprod22(zmat(:, idz:npt - n - 1), zmat(:, idz:npt - n - 1).');
             maxabs = ...
-                max([consts_obj.ONE, max(abs(A), [], 'all'), max(abs(Omega), [], 'all'), ...
+                max([1.0, max(abs(A), [], 'all'), max(abs(Omega), [], 'all'), ...
                      max(abs(bmat), [], 'all')]);
             U(:) = ...
                 linalg_obj.eye1(npt) - linalg_obj.matprod22(A, Omega) ...
@@ -1104,7 +911,7 @@ classdef powalg_mod
             e(1, 2) = max(t) - min(t);
             e(1, 3) = max(max(V, [], 2) - min(V, [], 2));
             e(2, 1) = max(abs(fortran.sum(Omega, 1)));
-            e(2, 2) = abs(fortran.sum(r, 'all') - consts_obj.ONE);
+            e(2, 2) = abs(fortran.sum(r, 'all') - 1.0);
             e(2, 3) = max(abs(fortran.sum(bmat(:, 1:npt), 2)));
             e(3, 1) = max(abs(linalg_obj.matprod22(xpt, Omega)), [], 'all');
             e(3, 2) = max(abs(linalg_obj.matprod21(xpt, r)));
@@ -1112,11 +919,6 @@ classdef powalg_mod
                 max(abs(linalg_obj.matprod22(xpt, bmat(:, 1:npt).') - linalg_obj.eye1(n)), [], ...
                     'all');
             err = max(e, [], 'all') / (maxabs * double(n + npt));
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -1155,25 +957,15 @@ classdef powalg_mod
             % However, as observed on 20220412, such an implementation can lead to significant errors in H!
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod(); %, r2update
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
-            % D(N)
-            % XPT(N, NPT)
 
-            % In-outputs
-            % BMAT(N, NPT + N)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Outputs
 
-            % Local variables
             srname = "UPDATEH";
             hcol = NaN(size(bmat, 2), 1);
             v1 = NaN(size(bmat, 1), 1);
@@ -1186,18 +978,16 @@ classdef powalg_mod
             %real(RP), allocatable :: vlag_test(:)
             %real(RP), allocatable :: xpt_test(:, :)
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(knew >= 0 && knew <= npt, "0 <= KNEW <= NPT", srname);
                 debug_obj.assert(kref >= 1 && kref <= npt, "1 <= KREF <= NPT", srname);
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 debug_obj.assert(size(bmat, 1) == n && size(bmat, 2) == npt + n, ...
                                  "SIZE(BMAT)==[N, NPT+N]", srname);
@@ -1215,7 +1005,7 @@ classdef powalg_mod
                                      srname);
                 end
 
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
 
                 % Theoretically, CALVLAG and CALBETA should be independent of the reference point XPT(:, KREF).
                 % So we test the following. By the implementation of CALVLAG and CALBETA, we are indeed testing
@@ -1227,7 +1017,6 @@ classdef powalg_mod
                 %    vlag_test = calvlag(knew, bmat, d + (xpt(:, kref) - xpt(:, knew)), xpt, zmat, idz)
                 %    call wassert(all(abs(vlag_test - calvlag(kref, bmat, d, xpt, zmat, idz)) <= &
                 %        & tol * maxval([ONE, abs(vlag_test)])) .or. precision(0.0_RP) < precision(0.0D0), 'VLAG_TEST == VLAG', srname)
-                %    deallocate (vlag_test)
                 %    beta_test = calbeta(knew, bmat, d + (xpt(:, kref) - xpt(:, knew)), xpt, zmat, idz)
                 %    call wassert(abs(beta_test - calbeta(kref, bmat, d, xpt, zmat, idz)) <= &
                 %        & tol * max(ONE, abs(beta_test)) .or. precision(0.0_RP) < precision(0.0D0), 'BETA_TEST == BETA', srname)
@@ -1237,10 +1026,6 @@ classdef powalg_mod
                 %call wassert(errh(idz, bmat, zmat, xpt) <= tol .or. precision(0.0_RP) < precision(0.0D0), &
                 %    & 'H = W^{-1} in (3.12) of the NEWUOA paper', srname)
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if nargout >= 4
                 info = infos_obj.INFO_DFT;
@@ -1272,14 +1057,13 @@ classdef powalg_mod
             denom = alpha * beta + fortran.power(tau, 2); % Positive in precise arithmetic.
 
             % After the following line, VLAG = H*w - e_KNEW in the NEWUOA paper (where t = KNEW).
-            vlag(knew) = vlag(knew) - consts_obj.ONE;
+            vlag(knew) = vlag(knew) - 1.0;
 
             % Quite rarely, due to rounding errors, VLAG or BETA may not be finite, and ABS(DENOM) may not be
             % positive. In such cases, [BMAT, ZMAT] would be destroyed by the update, and hence we would rather
             % not update them at all. Or should we simply terminate the algorithm?
-            if ~(infnan_obj.is_finite_sp(fortran.sum(abs(hcol), 'all') ...
-                                         + fortran.sum(abs(vlag), 'all') + abs(beta)) ...
-                 && abs(denom) > 0)
+            if ~(isfinite(fortran.sum(abs(hcol), 'all') + fortran.sum(abs(vlag), 'all') ...
+                          + abs(beta)) && abs(denom) > 0)
                 if nargout >= 4
                     info = infos_obj.DAMAGING_ROUNDING;
                 end
@@ -1319,13 +1103,10 @@ classdef powalg_mod
                 if abs(zmat(knew, j)) ...
                    > 1.0e-20 * max(abs(zmat), [], 'all') % Threshold comes from Powell's BOBYQA
                     % Multiply a Givens rotation to ZMAT from the right so that ZMAT(KNEW, [JL,J]) becomes [*,0].
-                    grot = ...
-                        linalg_obj.planerot(zmat(knew, ...
-                                                 [jl, ...
-                                                  j]).'); %%MATLAB: grot = planerot(zmat(knew, [jl, j])')
+                    grot = linalg_obj.planerot(zmat(knew, [jl, j]).');
                     zmat(:, [jl, j]) = linalg_obj.matprod22(zmat(:, [jl, j]), grot.');
                 end
-                zmat(knew, j) = consts_obj.ZERO;
+                zmat(knew, j) = 0.0;
             end
 
             sqrtdn = fortran.sqrt(abs(denom));
@@ -1403,7 +1184,7 @@ classdef powalg_mod
                 tempb = tau / denom * zmat(knew, jb);
                 temp = zmat(knew, ja);
                 scala = ...
-                    consts_obj.ONE ...
+                    1.0 ...
                     / fortran.sqrt(abs(beta) * fortran.power(temp, 2) ...
                                    + fortran.power(tau, ...
                                                    2)); % 1/SQRT(ZETA) in (4.19)-(4.20) of NEWUOA paper
@@ -1458,11 +1239,6 @@ classdef powalg_mod
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
@@ -1488,7 +1264,6 @@ classdef powalg_mod
                 %xpt_test(:, knew) = xpt(:, kref) + d
                 %call wassert(errh(idz, bmat, zmat, xpt_test) <= tol .or. precision(0.0_RP) < precision(0.0D0), &
                 %    & 'H = W^{-1} in (3.12) of the NEWUOA paper', srname)
-                %deallocate (xpt_test)
             end
         end
 
@@ -1569,29 +1344,19 @@ classdef powalg_mod
             % point as well as the center of the trust region. See (4.25) of the NEWUOA paper.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % D(N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
             % Absent in BOBYQA, being equivalent to IDZ = 1
 
-            % Outputs
-            vlag = NaN(size(xpt, 1) + size(xpt, 2), 1); % VLAG(NPT + N)
+            vlag = NaN(size(xpt, 1) + size(xpt, 2), 1);
 
-            % Local variables
             srname = "CALVLAG";
             % For debugging only
             wcheck = NaN(size(zmat, 1), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
@@ -1605,7 +1370,6 @@ classdef powalg_mod
                 idz_loc = idz;
             end
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz_loc >= 1 && idz_loc <= size(zmat, 2) + 1, ...
@@ -1617,20 +1381,16 @@ classdef powalg_mod
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             xref = xpt(:, kref); % Read XREF.
 
             % Set WCHECK to the first NPT entries of (w-v) for w and v in (4.10) and (4.24) of the NEWUOA paper.
             wcheck(:) = linalg_obj.matprod12(d, xpt);
-            wcheck = wcheck .* (consts_obj.HALF * wcheck + linalg_obj.matprod12(xref, xpt));
+            wcheck = wcheck .* (0.5 * wcheck + linalg_obj.matprod12(xref, xpt));
 
             % The following two lines set VLAG to H*(w-v).
             vlag(1:npt) = ...
@@ -1640,22 +1400,17 @@ classdef powalg_mod
             % %vlag(npt + 1:npt + n) = matprod(bmat(:, 1:npt), wcheck) + matprod(bmat(:, npt + 1:npt + n), d)
 
             % The following line sets VLAG(KREF) to the correct value.
-            vlag(kref) = vlag(kref) + consts_obj.ONE;
+            vlag(kref) = vlag(kref) + 1.0;
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(vlag) == npt + n, "SIZE(VLAG) == NPT + N", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(12, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(npt + n)));
-                debug_obj.wassert(abs(fortran.sum(vlag(1:npt), 'all') - consts_obj.ONE) ...
-                                  / double(npt) <= tol ...
+                            fortran.power(10.0, min(12, consts_obj.MAXPOW10)) * eps ...
+                            * double(npt + n)));
+                debug_obj.wassert(abs(fortran.sum(vlag(1:npt), 'all') - 1.0) / double(npt) ...
+                                  <= tol ...
                                   || floor(-log10(eps('double'))) ...
                                      < floor(-log10(eps('double'))), "SUM(VLAG(1:NPT)) == 1", ...
                                   srname);
@@ -1671,29 +1426,19 @@ classdef powalg_mod
             % point as well as the center of the trust region. See (4.12) and (4.26) of the NEWUOA paper.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % D(N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
             % Absent in BOBYQA, being equivalent to IDZ = 1
 
-            % Outputs
 
-            % Local variables
             srname = "CALBETA";
             vlag = NaN(size(xpt, 1) + size(xpt, 2), 1);
             wcheck = NaN(size(zmat, 1), 1);
             wmv = NaN(size(xpt, 1) + size(xpt, 2), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
@@ -1707,7 +1452,6 @@ classdef powalg_mod
                 idz_loc = idz;
             end
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz_loc >= 1 && idz_loc <= size(zmat, 2) + 1, ...
@@ -1719,14 +1463,10 @@ classdef powalg_mod
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             xref = xpt(:, kref); % Read XREF.
 
@@ -1736,7 +1476,7 @@ classdef powalg_mod
 
             % Set WCHECK to the first NPT entries of (w-v) for w and v in (4.10) and (4.24) of the NEWUOA paper.
             wcheck(:) = linalg_obj.matprod12(d, xpt);
-            wcheck = wcheck .* (consts_obj.HALF * wcheck + linalg_obj.matprod12(xref, xpt));
+            wcheck = wcheck .* (0.5 * wcheck + linalg_obj.matprod12(xref, xpt));
 
             % WMV is the vector (w-v) for w and v in (4.10) and (4.24) of the NEWUOA paper.
             wmv(:) = [wcheck; d];
@@ -1755,8 +1495,8 @@ classdef powalg_mod
             dvlag = linalg_obj.inprod(d, vlag(npt + 1:npt + n));
             wvlag = linalg_obj.inprod(wcheck, vlag(1:npt));
             beta = ...
-                fortran.power(dxref, 2) + dsq * (xrefsq + dxref + dxref + consts_obj.HALF * dsq) ...
-                - dvlag - wvlag;
+                fortran.power(dxref, 2) + dsq * (xrefsq + dxref + dxref + 0.5 * dsq) - dvlag ...
+                - wvlag;
             %---------------------------------------------------------------------------------------------------%
             % The last line is equivalent to either of the following lines, but performs better numerically.
             % %BETA = DXREF**2 + DSQ * (XREFSQ + DXREF + DXREF + HALF * DSQ) - INPROD(VLAG, WMV)  ! not good
@@ -1777,11 +1517,6 @@ classdef powalg_mod
 
             % The following line sets VLAG(KREF) to the correct value if we intend to output VLAG.
             % %VLAG(KREF) = VLAG(KREF) + ONE
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -1795,26 +1530,16 @@ classdef powalg_mod
             % trust region.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % D(N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
             % Absent in BOBYQA, being equivalent to IDZ = 1
 
-            % Outputs
 
-            % Local variables
             srname = "CALDEN";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
@@ -1828,7 +1553,6 @@ classdef powalg_mod
                 idz_loc = idz;
             end
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz_loc >= 1 && idz_loc <= size(zmat, 2) + 1, ...
@@ -1840,14 +1564,10 @@ classdef powalg_mod
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             hdiag = ...
                 -fortran.sum(fortran.power(zmat(:, 1:idz_loc - 1), 2), 2) ...
@@ -1855,11 +1575,6 @@ classdef powalg_mod
             vlag = obj.calvlag_lfqint(kref, bmat, d, xpt, zmat, 'idz', idz_loc);
             beta = obj.calbeta(kref, bmat, d, xpt, zmat, 'idz', idz_loc);
             den = hdiag * beta + fortran.power(vlag(1:npt), 2);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -1880,16 +1595,11 @@ classdef powalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "CALVLAG_QINT";
             w = NaN(size(pl, 1), 1);
 
-            % Sizes
             n = numel(xref);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(d) == n, "SIZE(D) = N", srname);
                 debug_obj.assert(size(pl, 2) == (n + 1) * (n + 2) / 2 ...
@@ -1897,26 +1607,17 @@ classdef powalg_mod
                                  "SIZE(PL) = [N*(N+3)/2, (N+1)*(N+2)/2]", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             s = xref + d;
 
             w(1:n) = d;
             for j = 1:n
                 ih = n + (j - 1) * j / 2;
                 w(ih + 1:ih + j) = d(1:j) * s(j) + d(j) * xref(1:j);
-                w(ih + j) = consts_obj.HALF * w(ih + j);
+                w(ih + j) = 0.5 * w(ih + j);
             end
 
             vlag = linalg_obj.matprod12(w, pl); % VLAG(K) = QUADINC_GHV(PL(:, K), D, XREF)
-            vlag(kref) = vlag(kref) + consts_obj.ONE;
-
-            %====================%
-            % Calculation ends   %
-            %====================%
-
+            vlag(kref) = vlag(kref) + 1.0;
         end
 
 
@@ -1939,20 +1640,12 @@ classdef powalg_mod
             linalg_obj = prima_mat.common.linalg_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
-            % Outputs
             ij = NaN(2, max(0, npt - 2 * n - 1));
-            % Local variables
             srname = "SETIJ";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             ell = fix((n:npt - n - 2).' ./ n); % The ell below (2.4) of the BOBYQA paper.
             ij(1, :) = (n:npt - n - 2).' - n * ell + 1;
@@ -1968,19 +1661,7 @@ classdef powalg_mod
                                        'direction', ...
                                        sorting_direction); % SORTING_DIRECTION is 'DESCEND' of 'ASCEND'
             end
-            %%MATLAB: (N.B.: Fortran MODULO == MATLAB `mod`, Fortran MOD == MATLAB `rem`)
-            %%ell = floor((n : npt-n-2) / n);
-            %%ij(1, :) = (n : npt-n-2) - n*ell + 1;
-            %%ij(2, :) = mod(ij(1, :) + ell - 1, n) + 1;  % mod(k-1,n) + 1 = k-n for k in [n+1,2n]
-            %%if nargin >= 3
-            %%    ij = sort(ij, 2, sorting_direction)  % `sorting_direction` is 'descend' of 'ascend'
-            %%end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(ij, 1) == 2 && size(ij, 2) == max(0, npt - 2 * n - 1), ...
                                  "SIZE(IJ) == [2, NPT - 2*N - 1]", srname);

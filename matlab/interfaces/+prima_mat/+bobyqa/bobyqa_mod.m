@@ -195,12 +195,10 @@ classdef bobyqa_mod
             %   %--------------------------------------------------------------------------%
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
@@ -211,19 +209,11 @@ classdef bobyqa_mod
             bobyqb_obj = prima_mat.bobyqa.bobyqb_mod();
 
 
-            % Compulsory arguments
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % X(N)
 
-            % Optional inputs
-            % XL(N)
-            % XU(N)
 
-            % Optional outputs
-            fhist = []; % FHIST(MAXFHIST)
-            xhist = []; % XHIST(N, MAXXHIST)
+            fhist = [];
+            xhist = [];
 
-            % Local variables
             solver = "BOBYQA";
             srname = "BOBYQA";
             nf_loc = NaN;
@@ -231,13 +221,9 @@ classdef bobyqa_mod
             f_loc = NaN;
             xl_loc = NaN(size(x));
             xu_loc = NaN(size(x));
-            % FHIST_LOC(MAXFHIST)
-            % XHIST_LOC(N, MAXXHIST)
 
-            % Sizes
             n = numel(x);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'xl', NaN);
             addParameter(ipObj, 'xu', NaN);
@@ -249,8 +235,8 @@ classdef bobyqa_mod
             addParameter(ipObj, 'iprint', NaN);
             addParameter(ipObj, 'eta1', NaN);
             addParameter(ipObj, 'eta2', NaN);
-            addParameter(ipObj, 'gamma1', NaN);
-            addParameter(ipObj, 'gamma2', NaN);
+            addParameter(ipObj, 'gamma1', 0.5);
+            addParameter(ipObj, 'gamma2', 2.0);
             addParameter(ipObj, 'maxhist', NaN);
             addParameter(ipObj, 'honour_x0', false);
             addParameter(ipObj, 'callback_fcn', []);
@@ -265,8 +251,8 @@ classdef bobyqa_mod
             iprint = ipObj.Results.iprint;
             eta1 = ipObj.Results.eta1;
             eta2 = ipObj.Results.eta2;
-            gamma1 = ipObj.Results.gamma1;
-            gamma2 = ipObj.Results.gamma2;
+            gamma1_loc = ipObj.Results.gamma1;
+            gamma2_loc = ipObj.Results.gamma2;
             maxhist = ipObj.Results.maxhist;
             honour_x0 = ipObj.Results.honour_x0;
             callback_fcn = ipObj.Results.callback_fcn;
@@ -290,8 +276,7 @@ classdef bobyqa_mod
                     xl_loc = xl;
                 end
             end
-            xl_loc(linalg_obj.trueloc(infnan_obj.is_nan_sp(xl_loc) ...
-                                      | xl_loc < -consts_obj.BOUNDMAX)) = ...
+            xl_loc(linalg_obj.trueloc(isnan(xl_loc) | xl_loc < -consts_obj.BOUNDMAX)) = ...
                 -consts_obj.BOUNDMAX;
 
             xu_loc(:) = consts_obj.BOUNDMAX;
@@ -300,23 +285,21 @@ classdef bobyqa_mod
                     xu_loc = xu;
                 end
             end
-            xu_loc(linalg_obj.trueloc(infnan_obj.is_nan_sp(xu_loc) ...
-                                      | xu_loc > consts_obj.BOUNDMAX)) = ...
+            xu_loc(linalg_obj.trueloc(isnan(xu_loc) | xu_loc > consts_obj.BOUNDMAX)) = ...
                 consts_obj.BOUNDMAX;
 
             % The solver requires that MINVAL(XU-XL) >= 2*RHOBEG, and we return if MINVAL(XU-XL) < 2*EPS.
             % It would be better to fix the variables at (XU+XL)/2 wherever XU and XL almost equal, as is done
             % in the MATLAB/Python interface of the solvers. In Fortran, this is doable using internal functions,
             % but we choose not to implement it in the current version.
-            if any(xu_loc - xl_loc < consts_obj.TWO * consts_obj.EPS, 'all')
+            if any(xu_loc - xl_loc < 2.0 * eps, 'all')
                 if nargout >= 6
                     info = infos_obj.NO_SPACE_BETWEEN_BOUNDS;
                 end
                 debug_obj.warning(solver, ...
                                   "There is no space between the lower and upper bounds of variable " ...
                                   + string_obj.int2str(min(linalg_obj.trueloc(xu_loc - xl_loc ...
-                                                                              < consts_obj.TWO ...
-                                                                                * consts_obj.EPS))) ...
+                                                                              < 2.0 * eps))) ...
                                   + ". The solver cannot continue");
                 return
             end
@@ -333,8 +316,8 @@ classdef bobyqa_mod
                 % combine the evaluation of PRESENT(RHOEND) and the evaluation of IS_FINITE(RHOEND) as
                 % "IF (PRESENT(RHOEND) .AND. IS_FINITE(RHOEND))". The compiler may choose to evaluate the
                 % IS_FINITE(RHOEND) even if PRESENT(RHOEND) is false!
-                if infnan_obj.is_finite_sp(rhoend) && rhoend > 0
-                    rhobeg_loc = max(consts_obj.TEN * rhoend, consts_obj.RHOBEG_DFT);
+                if isfinite(rhoend) && rhoend > 0
+                    rhobeg_loc = max(10.0 * rhoend, consts_obj.RHOBEG_DFT);
                 else
                     rhobeg_loc = consts_obj.RHOBEG_DFT;
                 end
@@ -346,7 +329,7 @@ classdef bobyqa_mod
                 rhoend_loc = rhoend;
             elseif rhobeg_loc > 0
                 rhoend_loc = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min(consts_obj.RHOEND_DFT / consts_obj.RHOBEG_DFT * rhobeg_loc, ...
                             consts_obj.RHOEND_DFT));
             else
@@ -383,31 +366,21 @@ classdef bobyqa_mod
                 eta1_loc = eta1;
             elseif ~ismember('eta2', ipObj.UsingDefaults)
                 if eta2 > 0 && eta2 < 1
-                    eta1_loc = max(consts_obj.EPS, eta2 / 7.0);
+                    eta1_loc = max(eps, eta2 / 7.0);
                 end
             else
-                eta1_loc = consts_obj.TENTH;
+                eta1_loc = 0.1;
             end
 
             if ~ismember('eta2', ipObj.UsingDefaults)
                 eta2_loc = eta2;
             elseif eta1_loc > 0 && eta1_loc < 1
-                eta2_loc = (eta1_loc + consts_obj.TWO) / 3.0;
+                eta2_loc = (eta1_loc + 2.0) / 3.0;
             else
                 eta2_loc = 0.7;
             end
 
-            if ismember('gamma1', ipObj.UsingDefaults)
-                gamma1_loc = consts_obj.HALF;
-            else
-                gamma1_loc = gamma1;
-            end
 
-            if ismember('gamma2', ipObj.UsingDefaults)
-                gamma2_loc = consts_obj.TWO;
-            else
-                gamma2_loc = gamma2;
-            end
 
             if ismember('maxhist', ipObj.UsingDefaults)
                 maxhist_loc = max([maxfun_loc, n + 3, consts_obj.MAXFUN_DIM_DFT * n]);
@@ -421,7 +394,7 @@ classdef bobyqa_mod
                 honour_x0_loc = honour_x0;
             elseif has_rhobeg
                 % HONOUR_X0 is FALSE if user provides a valid RHOBEG. Is this the best choice?
-                honour_x0_loc = ~(infnan_obj.is_finite_sp(rhobeg) && rhobeg > 0);
+                honour_x0_loc = ~(isfinite(rhobeg) && rhobeg > 0);
             end
 
 
@@ -469,9 +442,7 @@ classdef bobyqa_mod
             % Copy XHIST_LOC to XHIST if needed.
             if nargout >= 4
                 nhist = min(nf_loc, size(xhist_loc, 2));
-                %----------------------------------------------------%
-                memory_obj.alloc_rmatrix_sp(n, nhist); % Removable in F2003.
-                %----------------------------------------------------%
+                memory_obj.alloc_rmatrix_sp(n, nhist);
                 xhist = xhist_loc(:, 1:nhist);
                 % N.B.:
                 % 0. Allocate XHIST as long as it is present, even if the size is 0; otherwise, it will be
@@ -491,9 +462,7 @@ classdef bobyqa_mod
             % Copy FHIST_LOC to FHIST if needed.
             if nargout >= 5
                 nhist = min(nf_loc, numel(fhist_loc));
-                %--------------------------------------------------%
-                memory_obj.alloc_rvector_sp(nhist); % Removable in F2003.
-                %--------------------------------------------------%
+                memory_obj.alloc_rvector_sp(nhist);
                 fhist = fhist_loc(1:nhist); % The same as XHIST, we must cap FHIST at NF_LOC.
             end
 
@@ -505,17 +474,16 @@ classdef bobyqa_mod
                                   + " function evaluation(s) is recorded");
             end
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf_loc <= maxfun_loc, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
                 nhist = min(nf_loc, maxhist_loc);
                 if nargout >= 4
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == nhist, ...
                                      "SIZE(XHIST) == [N, NHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist), 'all'), ...
-                                     "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist), 'all'), "XHIST does not contain NaN", ...
+                                     srname);
                 end
 
                 if ~ismember('xl', ipObj.UsingDefaults)
@@ -544,8 +512,7 @@ classdef bobyqa_mod
 
                 if nargout >= 5
                     debug_obj.assert(numel(fhist) == nhist, "SIZE(FHIST) == NHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist) ...
-                                          | infnan_obj.is_posinf_sp(fhist), 'all'), ...
+                    debug_obj.assert(~any(isnan(fhist) | fhist == Inf, 'all'), ...
                                      "FHIST does not contain NaN/+Inf", srname);
                     debug_obj.assert(~any(fhist < f_loc, 'all'), "F is the smallest in FHIST", ...
                                      srname);

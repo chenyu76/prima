@@ -156,12 +156,10 @@ classdef uobyqa_mod
             %   %--------------------------------------------------------------------------%
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             memory_obj = prima_mat.common.memory_mod();
             preproc_obj = prima_mat.common.preproc_mod();
             string_obj = prima_mat.common.string_mod();
@@ -170,25 +168,16 @@ classdef uobyqa_mod
             uobyqb_obj = prima_mat.uobyqa.uobyqb_mod();
 
 
-            % Compulsory arguments
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % X(N)
 
-            % Optional inputs
 
-            % Optional outputs
-            fhist = []; % FHIST(MAXFHIST)
-            xhist = []; % XHIST(N, MAXXHIST)
+            fhist = [];
+            xhist = [];
 
-            % Local variables
             solver = "UOBYQA";
             srname = "UOBYQA";
             eta1_loc = NaN;
-            % FHIST_LOC(MAXFHIST)
-            % XHIST_LOC(N, MAXXHIST)
 
 
-            % Sizes
             n = numel(x);
             npt = (n + 1) * (n + 2) / 2;
             debug_obj.validate(npt > 0, "NPT > 0", srname); % Validate that NPT does not overflow.
@@ -209,8 +198,8 @@ classdef uobyqa_mod
             addParameter(ipObj, 'iprint', consts_obj.IPRINT_DFT);
             addParameter(ipObj, 'eta1', NaN);
             addParameter(ipObj, 'eta2', NaN);
-            addParameter(ipObj, 'gamma1', consts_obj.HALF);
-            addParameter(ipObj, 'gamma2', consts_obj.TWO);
+            addParameter(ipObj, 'gamma1', 0.5);
+            addParameter(ipObj, 'gamma2', 2.0);
             addParameter(ipObj, 'maxhist', NaN);
             addParameter(ipObj, 'callback_fcn', []);
             parse(ipObj, varargin{:});
@@ -232,8 +221,8 @@ classdef uobyqa_mod
                 % combine the evaluation of PRESENT(RHOEND) and the evaluation of IS_FINITE(RHOEND) as
                 % "IF (PRESENT(RHOEND) .AND. IS_FINITE(RHOEND))". The compiler may choose to evaluate the
                 % IS_FINITE(RHOEND) even if PRESENT(RHOEND) is false!
-                if infnan_obj.is_finite_sp(rhoend) && rhoend > 0
-                    rhobeg_loc = max(consts_obj.TEN * rhoend, consts_obj.RHOBEG_DFT);
+                if isfinite(rhoend) && rhoend > 0
+                    rhobeg_loc = max(10.0 * rhoend, consts_obj.RHOBEG_DFT);
                 else
                     rhobeg_loc = consts_obj.RHOBEG_DFT;
                 end
@@ -245,7 +234,7 @@ classdef uobyqa_mod
                 rhoend_loc = rhoend;
             elseif rhobeg_loc > 0
                 rhoend_loc = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min(consts_obj.RHOEND_DFT / consts_obj.RHOBEG_DFT * rhobeg_loc, ...
                             consts_obj.RHOEND_DFT));
             else
@@ -259,16 +248,16 @@ classdef uobyqa_mod
                 eta1_loc = eta1;
             elseif ~ismember('eta2', ipObj.UsingDefaults)
                 if eta2 > 0 && eta2 < 1
-                    eta1_loc = max(consts_obj.EPS, eta2 / 7.0);
+                    eta1_loc = max(eps, eta2 / 7.0);
                 end
             else
-                eta1_loc = consts_obj.TENTH;
+                eta1_loc = 0.1;
             end
 
             if ~ismember('eta2', ipObj.UsingDefaults)
                 eta2_loc = eta2;
             elseif eta1_loc > 0 && eta1_loc < 1
-                eta2_loc = (eta1_loc + consts_obj.TWO) / 3.0;
+                eta2_loc = (eta1_loc + 2.0) / 3.0;
             else
                 eta2_loc = 0.7;
             end
@@ -320,9 +309,7 @@ classdef uobyqa_mod
             % Copy XHIST_LOC to XHIST if needed.
             if nargout >= 4
                 nhist = min(nf_loc, size(xhist_loc, 2));
-                %----------------------------------------------------%
-                memory_obj.alloc_rmatrix_sp(n, nhist); % Removable in F2003.
-                %----------------------------------------------------%
+                memory_obj.alloc_rmatrix_sp(n, nhist);
                 xhist = xhist_loc(:, 1:nhist);
                 % N.B.:
                 % 0. Allocate XHIST as long as it is present, even if the size is 0; otherwise, it will be
@@ -342,9 +329,7 @@ classdef uobyqa_mod
             % Copy FHIST_LOC to FHIST if needed.
             if nargout >= 5
                 nhist = min(nf_loc, numel(fhist_loc));
-                %--------------------------------------------------%
-                memory_obj.alloc_rvector_sp(nhist); % Removable in F2003.
-                %--------------------------------------------------%
+                memory_obj.alloc_rvector_sp(nhist);
                 fhist = fhist_loc(1:nhist); % The same as XHIST, we must cap FHIST at NF_LOC.
             end
 
@@ -356,22 +341,20 @@ classdef uobyqa_mod
                                   + " function evaluation(s) is recorded");
             end
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf_loc <= maxfun_loc, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
                 nhist = min(nf_loc, maxhist_loc);
                 if nargout >= 4
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == nhist, ...
                                      "SIZE(XHIST) == [N, NHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist), 'all'), ...
-                                     "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist), 'all'), "XHIST does not contain NaN", ...
+                                     srname);
                 end
                 if nargout >= 5
                     debug_obj.assert(numel(fhist) == nhist, "SIZE(FHIST) == NHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist) ...
-                                          | infnan_obj.is_posinf_sp(fhist), 'all'), ...
+                    debug_obj.assert(~any(isnan(fhist) | fhist == Inf, 'all'), ...
                                      "FHIST does not contain NaN/+Inf", srname);
                     debug_obj.assert(~any(fhist < f_loc, 'all'), "F is the smallest in FHIST", ...
                                      srname);

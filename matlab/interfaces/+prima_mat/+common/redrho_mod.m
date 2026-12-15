@@ -31,36 +31,24 @@ classdef redrho_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
             srname = "REDRHO";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(rho_in > rhoend && rhoend > 0, "RHO_IN > RHOEND > 0", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             rho_ratio = rho_in / rhoend;
 
             if rho_ratio > 250.0
-                rho = consts_obj.TENTH * rho_in;
+                rho = 0.1 * rho_in;
             elseif rho_ratio <= 16.0
                 rho = rhoend;
             else
                 rho = fortran.sqrt(rho_ratio) * rhoend; %rho = sqrt(rho_in * rhoend)
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(rho_in > rho && rho >= rhoend, "RHO_IN > RHO >= RHOEND", srname);
             end

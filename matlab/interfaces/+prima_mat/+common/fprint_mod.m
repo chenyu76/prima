@@ -32,14 +32,10 @@ classdef fprint_mod
             debug_obj = prima_mat.common.debug_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
 
-            % Local variables
             newline_custom = newline;
             srname = "FPRINT";
-            fexist = false;
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'funit', NaN);
             addParameter(ipObj, 'fname', "");
@@ -66,10 +62,6 @@ classdef fprint_mod
                                      "FACTION is either ""write (w)"" or ""append (a)""", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Decide the file storage unit.
             if ismember('funit', ipObj.UsingDefaults)
@@ -112,7 +104,9 @@ classdef fprint_mod
                     end
                 end
                 % Check whether the file is already existing.
-                inquire('file', fname_loc, 'exist', fexist);
+                fexist = ...
+                    isfile(strip(fname_loc, 'right', ' ')) ...
+                    || isfolder(strip(fname_loc, 'right', ' '));
                 fortran.merge('tsource', "old", 'fsource', "new", 'mask', fexist);
                 % Open the file.
                 funit_loc = fopen(fname_loc, 'w');
@@ -152,10 +146,6 @@ classdef fprint_mod
             if strlength(fname_loc) > 0 && iostat == 0
                 fclose(funit_loc);
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 

@@ -82,7 +82,6 @@ classdef lincob_mod
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
@@ -100,24 +99,9 @@ classdef lincob_mod
             update_lincoa_obj = prima_mat.lincoa.update_lincoa_mod();
 
 
-            % Inputs
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % Aeq(Meq, N)
-            % Aineq(Mineq, N)
-            % AMAT(N, M)
-            % Beq(Meq)
-            % Bineq(Mineq)
-            % BVEC(M)
 
-            % In-outputs
-            % X(N)
 
-            % Outputs
-            % CHIST(MAXCHIST)
-            % FHIST(MAXFHIST)
-            % XHIST(N, MAXXHIST)
 
-            % Local variables
             solver = "LINCOA";
             srname = "LINCOB";
             iact = NaN(size(bvec));
@@ -150,7 +134,6 @@ classdef lincob_mod
             zmat = NaN(npt, npt - numel(x) - 1);
             trtol = 1.0e-2; % Convergence tolerance of trust-region subproblem solver
 
-            % Sizes.
             m = numel(bvec);
             n = numel(x);
             maxxhist = size(xhist, 2);
@@ -158,7 +141,6 @@ classdef lincob_mod
             maxchist = numel(chist);
             maxhist = max([maxxhist, maxfhist, maxchist]);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", srname);
                 debug_obj.assert(m >= 0, "M >= 0", srname);
@@ -176,7 +158,7 @@ classdef lincob_mod
                 debug_obj.assert(gamma1 > 0 && gamma1 < 1 && gamma2 > 1, ...
                                  "0 < GAMMA1 < 1 < GAMMA2", srname);
                 debug_obj.assert(rhobeg >= rhoend && rhoend > 0, "RHOBEG >= RHOEND > 0", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(x), 'all'), "X is finite", srname);
+                debug_obj.assert(all(isfinite(x), 'all'), "X is finite", srname);
                 debug_obj.assert(numel(xl) == n && numel(xu) == n, "SIZE(XL) == N == SIZE(XU)", ...
                                  srname);
                 debug_obj.assert(maxfilt >= min(consts_obj.MIN_MAXFILT, maxfun) ...
@@ -192,13 +174,9 @@ classdef lincob_mod
                                  "SIZE(CHIST) == 0 or MAXHIST", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             % IXL and IXU are the indices of the nontrivial lower and upper bounds, respectively.
-            memory_obj.alloc_ivector(nnz(xl > -consts_obj.BOUNDMAX)); % Removable in F2003.
-            memory_obj.alloc_ivector(nnz(xu < consts_obj.BOUNDMAX)); % Removable in F2003.
+            memory_obj.alloc_ivector(nnz(xl > -consts_obj.BOUNDMAX));
+            memory_obj.alloc_ivector(nnz(xu < consts_obj.BOUNDMAX));
             ixl = linalg_obj.trueloc(xl > -consts_obj.BOUNDMAX);
             ixu = linalg_obj.trueloc(xu < consts_obj.BOUNDMAX);
 
@@ -230,7 +208,7 @@ classdef lincob_mod
             constr(:) = ...
                 [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                  linalg_obj.matprod21(Aineq, x) - bineq];
-            cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+            cstrv = linalg_obj.maximum1([0.0; constr]);
 
             % Initialize the filter, including XFILT, FFILT, CONFILT, CFILT, and NFILT.
             % N.B.: The filter is used only when selecting which iterate to return. It does not interfere with
@@ -255,16 +233,15 @@ classdef lincob_mod
 
                 % Initialize the quadratic represented by [GOPT, HQ, PQ], so that its gradient at XBASE+XOPT is
                 % GOPT; its Hessian is HQ + sum_{K=1}^NPT PQ(K)*XPT(:, K)*XPT(:, K)'.
-                hq(:) = consts_obj.ZERO;
+                hq(:) = 0.0;
                 pq(:) = powalg_obj.omega_mul(idz, zmat, fval);
                 gopt(:) = ...
                     linalg_obj.matprod21(bmat(:, 1:npt), fval) ...
                     + powalg_obj.hess_mul(xpt(:, kopt), xpt, pq);
                 pqalt = pq;
                 galt = gopt;
-                if ~(all(infnan_obj.is_finite_sp(gopt), 'all') ...
-                     && all(infnan_obj.is_finite_sp(hq), 'all') ...
-                     && all(infnan_obj.is_finite_sp(pq), 'all'))
+                if ~(all(isfinite(gopt), 'all') && all(isfinite(hq), 'all') ...
+                     && all(isfinite(pq), 'all'))
                     subinfo = infos_obj.NAN_INF_MODEL;
                 end
             end
@@ -281,32 +258,29 @@ classdef lincob_mod
                 constr(:) = ...
                     [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                      linalg_obj.matprod21(Aineq, x) - bineq];
-                cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+                cstrv = linalg_obj.maximum1([0.0; constr]);
                 message_obj.retmsg(solver, info, iprint, nf, f, x, 'cstrv', cstrv, ...
                                    'constr', constr);
                 % Arrange CHIST, FHIST, and XHIST so that they are in the chronological order.
                 [xhist, fhist, chist] = history_obj.rangehist(nf, xhist, fhist, 'chist', chist);
-                % Postconditions
                 if consts_obj.DEBUGGING
                     debug_obj.assert(nf <= maxfun, "NF <= MAXFUN", srname);
-                    debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                    debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                      "SIZE(X) == N, X does not contain NaN", srname);
-                    debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                     "F is not NaN/+Inf", srname);
+                    debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                      "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                          'all'), "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                     "XHIST does not contain NaN", srname);
                     % The last calculated X can be Inf (finite + finite can be Inf numerically).
                     debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                          | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                          'all'), "FHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                          | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                     "FHIST does not contain NaN/+Inf", srname);
                     debug_obj.assert(numel(chist) == maxchist, "SIZE(CHIST) == MAXCHIST", srname);
                     debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0 ...
-                                          | infnan_obj.is_nan_sp(chist(1:min(nf, maxchist))) ...
-                                          | infnan_obj.is_posinf_sp(chist(1:min(nf, maxchist))), ...
-                                          'all'), ...
+                                          | isnan(chist(1:min(nf, maxchist))) ...
+                                          | chist(1:min(nf, maxchist)) == Inf, 'all'), ...
                                      "CHIST does not contain negative values or NaN/+Inf", srname);
                     nhist = min([nf, maxfhist, maxchist]);
                     debug_obj.assert(~any(selectx_obj.isbetter10(fhist(1:nhist), chist(1:nhist), ...
@@ -317,10 +291,9 @@ classdef lincob_mod
             end
 
             % Initialize RESCON.
-            rescon = max(b - linalg_obj.matprod12(xpt(:, kopt), amat), consts_obj.ZERO);
+            rescon = max(b - linalg_obj.matprod12(xpt(:, kopt), amat), 0.0);
             rescon(linalg_obj.trueloc(rescon >= rhobeg)) = ...
                 -rescon(linalg_obj.trueloc(rescon >= rhobeg));
-            %%MATLAB: rescon(rescon >= rhobeg) = -rescon(rescon >= rhobeg)
 
             % Set some more initial values.
             % We must initialize RATIO. Otherwise, when SHORTD = TRUE, compilers may raise a run-time error that
@@ -330,13 +303,13 @@ classdef lincob_mod
             % No need to initialize SHORTD unless MAXTR < 1, but some compilers may complain if we do not do it.
             rho = rhobeg;
             delta = rho;
-            ratio = -consts_obj.ONE;
-            dnorm_rec(:) = consts_obj.REALMAX;
+            ratio = -1.0;
+            dnorm_rec(:) = realmax;
             shortd = false;
             qalt_better(:) = false;
             knew_tr = 0;
             qfac(:) = linalg_obj.eye1(n);
-            rfac(:) = consts_obj.ZERO;
+            rfac(:) = 0.0;
             nact = 0;
             iact(:) = linalg_obj.linspace_i(1, m, m);
 
@@ -347,7 +320,7 @@ classdef lincob_mod
             % T. M. Ragonneau's thesis: "Model-Based Derivative-Free Optimization Methods and Software".
             % According to test on 20230613, for LINCOA, this Powellful updating scheme of DELTA works evidently
             % better than setting directly DELTA = MAX(NEW_DELTA, RHO).
-            gamma3 = max(consts_obj.ONE, min(0.75 * gamma2, 1.5));
+            gamma3 = max(1.0, min(0.75 * gamma2, 1.5));
 
             % MAXTR is the maximal number of trust-region iterations. Here, we set it to HUGE(MAXTR) - 1 so that
             % the algorithm will not terminate due to MAXTR. However, this may not be allowed in other languages
@@ -358,7 +331,7 @@ classdef lincob_mod
             % loop. See
             % https://fortran-lang.discourse.group/t/loop-variable-reaching-integer-huge-causes-infinite-loop
             % https://fortran-lang.discourse.group/t/loops-dont-behave-like-they-should
-            maxtr = intmax('int32') - 1; %%MATLAB: maxtr = 10 * maxfun;
+            maxtr = intmax('int32') - 1;
             info = infos_obj.MAXTR_REACHED;
 
             % Begin the iterative procedure.
@@ -382,7 +355,7 @@ classdef lincob_mod
                 % considered nearly active if the point under consideration is within 0.2*DELTA to the boundary
                 % of the constraint. See the subroutine GETACT and Section 3 of Powell (2015) for more details.
                 % `<=` works better than `<` in case of underflow.
-                shortd = dnorm <= consts_obj.HALF * delta && ngetact < 2 || dnorm <= 0.1999 * delta;
+                shortd = dnorm <= 0.5 * delta && ngetact < 2 || dnorm <= 0.1999 * delta;
                 %------------------------------------------------------------------------------------------%
                 % The SHORTD defined above needs NGETACT, which relies on Powell's trust region subproblem
                 % solver. If a different subproblem solver is used, we can take the following SHORTD adopted
@@ -400,7 +373,7 @@ classdef lincob_mod
                 % This is important for the performance of LINCOA.
                 % Zaikun 20230609: This does not exist in NEWUOA/BOBYQA/UOBYQA. Try it!
                 if delta > rho || ~shortd % Another possibility: IF (DELTA > RHO) THEN
-                    dnorm_rec(:) = consts_obj.REALMAX;
+                    dnorm_rec(:) = realmax;
                 end
 
                 % Set QRED to the reduction of the quadratic model when the move D is made from XOPT. QRED
@@ -418,7 +391,7 @@ classdef lincob_mod
                     % infinite cycling, because both REDUCE_RHO and IMPROVE_GEO may end up with FALSE in this
                     % case, which did happen in tests.
                     % 3. The factor HALF works better than TENTH (used in NEWUOA/BOBYQA), 0.2, and 0.7.
-                    delta = consts_obj.HALF * delta;
+                    delta = 0.5 * delta;
                     if delta <= gamma3 * rho
                         delta = rho; % Set DELTA to RHO when it is close to or below.
                     end
@@ -433,7 +406,7 @@ classdef lincob_mod
                     constr(:) = ...
                         [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                          linalg_obj.matprod21(Aineq, x) - bineq];
-                    cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+                    cstrv = linalg_obj.maximum1([0.0; constr]);
 
                     % Print a message about the function evaluation according to IPRINT.
                     message_obj.fmsg(solver, "Trust region", iprint, nf, delta, f, x, ...
@@ -461,8 +434,7 @@ classdef lincob_mod
                     moderr = f - fval(kopt) + qred;
                     moderr_alt = f - fval(kopt) - powalg_obj.quadinc_d0(d, xpt, galt, pqalt);
                     qalt_better(:) = ...
-                        [qalt_better(2:numel(qalt_better))
-                         abs(moderr_alt) < consts_obj.TENTH * abs(moderr)];
+                        [qalt_better(2:numel(qalt_better)); abs(moderr_alt) < 0.1 * abs(moderr)];
 
                     % Calculate the reduction ratio by REDRAT, which handles Inf/NaN carefully.
                     ratio = ratio_obj.redrat(fval(kopt) - f, qred, eta1);
@@ -505,9 +477,8 @@ classdef lincob_mod
                             update_lincoa_obj.tryqalt(idz, bmat, fval - fval(kopt), ...
                                                       xpt(:, kopt), xpt, zmat, qalt_better, ...
                                                       gopt, pq, hq, galt, pqalt);
-                        if ~(all(infnan_obj.is_finite_sp(gopt), 'all') ...
-                             && all(infnan_obj.is_finite_sp(hq), 'all') ...
-                             && all(infnan_obj.is_finite_sp(pq), 'all'))
+                        if ~(all(isfinite(gopt), 'all') && all(isfinite(hq), 'all') ...
+                             && all(isfinite(pq), 'all'))
                             info = infos_obj.NAN_INF_MODEL;
                             break
                         end
@@ -545,7 +516,6 @@ classdef lincob_mod
                 %accurate_mod = all(dnorm_rec <= HALF * rho) .or. all(dnorm_rec(3:size(dnorm_rec)) <= TENTH * rho)
                 % CLOSE_ITPSET: Are the interpolation points close to XOPT?
                 distsq(:) = fortran.sum(fortran.power(xpt - xpt(:, kopt), 2), 1);
-                %%MATLAB: distsq = sum((xpt - xpt(:, kopt)).^2)  % Implicit expansion
                 close_itpset = ...
                     all(distsq <= 4.0 * fortran.power(delta, 2), 'all'); % Powell's NEWUOA code.
                 % Below are some alternative definitions of CLOSE_ITPSET.
@@ -601,7 +571,7 @@ classdef lincob_mod
 
                     % Set DELBAR, which will be used as the trust-region radius for the geometry-improving
                     % scheme GEOSTEP. Note that DELTA has been updated before arriving here.
-                    delbar = max(consts_obj.TENTH * delta, rho); % Powell's code
+                    delbar = max(0.1 * delta, rho); % Powell's code
                     %delbar = rho  ! Powell's UOBYQA code
                     %delbar = max(min(TENTH * sqrt(maxval(distsq)), HALF * delta), rho)  ! Powell's NEWUOA code
                     %delbar = max(min(TENTH * sqrt(maxval(distsq)), delta), rho)  ! Powell's BOBYQA code
@@ -620,7 +590,7 @@ classdef lincob_mod
                     constr(:) = ...
                         [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                          linalg_obj.matprod21(Aineq, x) - bineq];
-                    cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+                    cstrv = linalg_obj.maximum1([0.0; constr]);
 
                     % Print a message about the function evaluation according to IPRINT.
                     message_obj.fmsg(solver, "Geometry", iprint, nf, delbar, f, x, ...
@@ -649,8 +619,7 @@ classdef lincob_mod
                     moderr = f - fval(kopt) - powalg_obj.quadinc_d0(d, xpt, gopt, pq, 'hq', hq);
                     moderr_alt = f - fval(kopt) - powalg_obj.quadinc_d0(d, xpt, galt, pqalt);
                     qalt_better(:) = ...
-                        [qalt_better(2:numel(qalt_better))
-                         abs(moderr_alt) < consts_obj.TENTH * abs(moderr)];
+                        [qalt_better(2:numel(qalt_better)); abs(moderr_alt) < 0.1 * abs(moderr)];
 
                     % Is the newly generated X better than current best point?
                     ximproved = f < fval(kopt) && feasible;
@@ -675,9 +644,8 @@ classdef lincob_mod
                         update_lincoa_obj.tryqalt(idz, bmat, fval - fval(kopt), xpt(:, kopt), ...
                                                   xpt, zmat, qalt_better, gopt, pq, hq, galt, ...
                                                   pqalt);
-                    if ~(all(infnan_obj.is_finite_sp(gopt), 'all') ...
-                         && all(infnan_obj.is_finite_sp(hq), 'all') ...
-                         && all(infnan_obj.is_finite_sp(pq), 'all'))
+                    if ~(all(isfinite(gopt), 'all') && all(isfinite(hq), 'all') ...
+                         && all(isfinite(pq), 'all'))
                         info = infos_obj.NAN_INF_MODEL;
                         break
                     end
@@ -696,14 +664,14 @@ classdef lincob_mod
                         info = infos_obj.SMALL_TR_RADIUS;
                         break
                     end
-                    delta = max(consts_obj.HALF * rho, redrho_obj.redrho(rho, rhoend));
+                    delta = max(0.5 * rho, redrho_obj.redrho(rho, rhoend));
                     rho = redrho_obj.redrho(rho, rhoend);
                     % Print a message about the reduction of RHO according to IPRINT.
                     message_obj.rhomsg(solver, iprint, nf, delta, fval(kopt), rho, ...
                                        xbase + xpt(:, kopt), 'cstrv', cstrv, 'constr', constr);
                     % DNORM_REC is corresponding to the latest function evaluations with the current RHO.
                     % Update it after reducing RHO.
-                    dnorm_rec(:) = consts_obj.REALMAX;
+                    dnorm_rec(:) = realmax;
                 end % End of IF (REDUCE_RHO). The procedure of reducing RHO ends.
 
                 % Shift XBASE if XOPT may be too far from XBASE.
@@ -737,8 +705,7 @@ classdef lincob_mod
             end % End of DO TR = 1, MAXTR. The iterative procedure ends.
 
             % Return from the calculation, after trying the Newton-Raphson step if it has not been tried yet.
-            if info == infos_obj.SMALL_TR_RADIUS && shortd && dnorm > consts_obj.TENTH * rhoend ...
-               && nf < maxfun
+            if info == infos_obj.SMALL_TR_RADIUS && shortd && dnorm > 0.1 * rhoend && nf < maxfun
                 x = xbase + (xpt(:, kopt) + d);
                 f = evaluate_obj.evaluatef(calfun, x);
                 nf = nf + 1;
@@ -746,7 +713,7 @@ classdef lincob_mod
                 constr(:) = ...
                     [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                      linalg_obj.matprod21(Aineq, x) - bineq];
-                cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+                cstrv = linalg_obj.maximum1([0.0; constr]);
                 % Print a message about the function evaluation according to IPRINT.
                 % Zaikun 20230512: DELTA has been updated. RHO is only indicative here. TO BE IMPROVED.
                 message_obj.fmsg(solver, "Trust region", iprint, nf, rho, f, x, 'cstrv', cstrv, ...
@@ -767,7 +734,7 @@ classdef lincob_mod
             constr(:) = ...
                 [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                  linalg_obj.matprod21(Aineq, x) - bineq];
-            cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+            cstrv = linalg_obj.maximum1([0.0; constr]);
 
             % Deallocate IXL and IXU as they have finished their job.
 
@@ -777,31 +744,24 @@ classdef lincob_mod
             % Print a return message according to IPRINT.
             message_obj.retmsg(solver, info, iprint, nf, f, x, 'cstrv', cstrv, 'constr', constr);
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf <= maxfun, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
-                debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                 "F is not NaN/+Inf", srname);
+                debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                 debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                  "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
                 debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                      | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 debug_obj.assert(numel(chist) == maxchist, "SIZE(CHIST) == MAXCHIST", srname);
                 debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0 ...
-                                      | infnan_obj.is_nan_sp(chist(1:min(nf, maxchist))) ...
-                                      | infnan_obj.is_posinf_sp(chist(1:min(nf, maxchist))), ...
-                                      'all'), ...
+                                      | isnan(chist(1:min(nf, maxchist))) ...
+                                      | chist(1:min(nf, maxchist)) == Inf, 'all'), ...
                                  "CHIST does not contain negative values or NaN/+Inf", srname);
                 nhist = min([nf, maxfhist, maxchist]);
                 debug_obj.assert(~any(selectx_obj.isbetter10(fhist(1:nhist), chist(1:nhist), f, ...

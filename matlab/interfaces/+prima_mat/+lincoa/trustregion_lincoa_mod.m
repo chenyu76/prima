@@ -51,10 +51,8 @@ classdef trustregion_lincoa_mod
             % RESACT holds the residuals of the active constraints, which may be positive.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
@@ -62,24 +60,13 @@ classdef trustregion_lincoa_mod
             getact_obj = prima_mat.lincoa.getact_mod();
 
 
-            % Inputs
-            % AMAT(N, M)
-            % GOPT_IN(N)
-            % HQ_IN(N, N)
-            % PQ_IN(NPT)
-            % RESCON(M)
-            % XPT(N, NPT)
 
-            % In-outputs
             % IACT(M); Will be updated in GETACT
             % Will be updated in GETACT
             % QFAC(N, N); Will be updated in GETACT
             % RFAC(N, N); Will be updated in GETACT
 
-            % Outputs
-            % S(N)
 
-            % Local variables
             srname = "TRSTEP";
             ad = NaN(size(amat, 2), 1);
             d = NaN(size(gopt_in));
@@ -93,12 +80,10 @@ classdef trustregion_lincoa_mod
             resact = NaN(size(amat, 2), 1);
             restmp = NaN(size(amat, 2), 1);
 
-            % Sizes.
             m = size(amat, 2);
             n = numel(gopt_in);
             npt = numel(pq_in);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(m >= 0, "M >= 0", srname);
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
@@ -110,7 +95,7 @@ classdef trustregion_lincoa_mod
                 debug_obj.assert(numel(rescon) == m, "SIZE(RESCON) == M", srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(nact >= 0 && nact <= min(m, n), "0 <= NACT <= MIN(M, N)", srname);
                 debug_obj.assert(numel(iact) == m, "SIZE(IACT) == M", srname);
                 debug_obj.assert(all(iact(1:nact) >= 1 & iact(1:nact) <= m, 'all'), ...
@@ -118,10 +103,9 @@ classdef trustregion_lincoa_mod
                 debug_obj.assert(size(qfac, 1) == n && size(qfac, 2) == n, ...
                                  "SIZE(QFAC) == [N, N]", srname);
                 orthtol = ...
-                    max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(8, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(n)));
+                            fortran.power(10.0, min(8, consts_obj.MAXPOW10)) * eps * double(n)));
                 debug_obj.assert(linalg_obj.isorth(qfac, 'tol', orthtol), "QFAC is orthogonal", ...
                                  srname);
                 debug_obj.assert(size(rfac, 1) == n && size(rfac, 2) == n, ...
@@ -131,18 +115,14 @@ classdef trustregion_lincoa_mod
                                  "SIZE(QFAC) == [N, N]", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             % Scale the problem if GOPT contains large values. Otherwise, floating point exceptions may occur.
             % Note that the trust-region step is scale invariant.
             % N.B.: It is faster and safer to scale by multiplying a reciprocal than by division. See
             % https://fortran-lang.discourse.group/t/ifort-ifort-2021-8-0-1-0e-37-1-0e-38-0/
             if max(abs(gopt_in)) > 1.0e12 % The threshold is empirical.
                 modscal = ...
-                    max(consts_obj.TWO * consts_obj.REALMIN, ...
-                        consts_obj.ONE / max(abs(gopt_in))); % MAX: precaution against underflow.
+                    max(2.0 * realmin, ...
+                        1.0 / max(abs(gopt_in))); % MAX: precaution against underflow.
                 gopt = gopt_in * modscal;
                 pq = pq_in * modscal;
                 hq = hq_in * modscal;
@@ -153,8 +133,8 @@ classdef trustregion_lincoa_mod
             end
 
             % Return if G is not finite. Otherwise, GETACT will fail in the debugging mode.
-            if ~infnan_obj.is_finite_sp(fortran.sum(abs(gopt), 'all'))
-                s(:) = consts_obj.ZERO;
+            if ~isfinite(fortran.sum(abs(gopt), 'all'))
+                s(:) = 0.0;
                 if nargout >= 6
                     ngetact = 0;
                 end
@@ -172,10 +152,8 @@ classdef trustregion_lincoa_mod
             resnew = rescon;
             resnew(linalg_obj.trueloc(rescon >= 0)) = ...
                 max(consts_obj.TINYCV, rescon(linalg_obj.trueloc(rescon >= 0)));
-            resnew(linalg_obj.trueloc(rescon >= delta)) = -consts_obj.ONE;
-            %%MATLAB:
-            %%resnew = rescon; resnew(rescon >= 0) = max(TINYCV, rescon(rescon >= 0)); resnew(rescon >= delta) = -1;
-            resnew(iact(1:nact)) = consts_obj.ZERO;
+            resnew(linalg_obj.trueloc(rescon >= delta)) = -1.0;
+            resnew(iact(1:nact)) = 0.0;
 
             % RESACT contains the constraint residuals of the constraints in IACT(1:NACT), namely the values
             % of B(J) - AMAT(:, J)^T*(XOPT+S) for the J in IACT(1:NACT). Here, IACT(1:NACT) is a set of
@@ -190,9 +168,9 @@ classdef trustregion_lincoa_mod
 
             g = gopt;
             delsq = delta * delta;
-            s(:) = consts_obj.ZERO;
-            ss = consts_obj.ZERO;
-            reduct = consts_obj.ZERO;
+            s(:) = 0.0;
+            ss = 0.0;
+            reduct = 0.0;
             ngetact_loc = 0;
             newact = true;
 
@@ -220,8 +198,7 @@ classdef trustregion_lincoa_mod
                         getact_obj.getact(amat, delta, g, iact, nact, qfac, resact, resnew, ...
                                           rfac, psd);
                     dd = linalg_obj.inprod(psd, psd);
-                    if dd <= consts_obj.EPS * delsq ...
-                       || infnan_obj.is_nan_sp(dd) % Powell's code: IF (DD <= 0) THEN
+                    if dd <= eps * delsq || isnan(dd) % Powell's code: IF (DD <= 0) THEN
                         break
                     end
                     psd = 0.2 * delta / fortran.sqrt(dd) * psd;
@@ -240,7 +217,7 @@ classdef trustregion_lincoa_mod
                     % MAXVAL(X) when X contains NaN, and MATLAB/Python/R/Julia behave differently in this
                     % respect. Moreover, MATLAB defines max(X) = [] if X == [], differing from mathematics
                     % and other languages.
-                    gamma = consts_obj.ZERO; % The steplength of the projection step to be taken.
+                    gamma = 0.0; % The steplength of the projection step to be taken.
                     if any(resact(1:nact) > 1.0e-4 * delta, 'all')
                         % Set DPROJ to the shortest move (projection step) from S to the boundaries of the
                         % active constraints. We will use DPROJ to modify PSD.
@@ -248,7 +225,6 @@ classdef trustregion_lincoa_mod
                             linalg_obj.matprod21(qfac(:, 1:nact), ...
                                                  linalg_obj.solve(rfac(1:nact, 1:nact).', ...
                                                                   resact(1:nact)));
-                        %%MATLAB: dproj = qfac(:, 1:nact) * (rfac(1:nact, 1:nact)' \ resact(1:nact))
 
                         % The vector DPROJ is also the shortest move from S + PSD to the boundaries of the
                         % active constraints (this is because PSD is parallel to the boundaries of the active
@@ -258,7 +234,7 @@ classdef trustregion_lincoa_mod
                         dd = fortran.sum(fortran.power(dproj, 2), 'all');
                         resid = delsq - fortran.sum(fortran.power(s + psd, 2), 'all');
                         % Powell's condition for the following IF: RESID > 0.
-                        if resid > 0 && dd > consts_obj.EPS * delsq && ~infnan_obj.is_nan_sp(ds)
+                        if resid > 0 && dd > eps * delsq && ~isnan(ds)
                             % Set GAMMA to the greatest value so that S + PSD + GAMMA*DPROJ satisfies the trust
                             % region bound. SQRTD: square root of a discriminant. Powell's code for SQRTD is
                             % SQRT(DS * DS + DD * RESID), which may be below ABS(DS) due to underflow in DS*DS.
@@ -272,16 +248,16 @@ classdef trustregion_lincoa_mod
                             end
                             % GAMMA < 0 should not happen. GAMMA can be 0 or NaN when, e.g., DS or DD becomes
                             % Inf. Powell's code does not handle this.
-                            if gamma < 0 || ~infnan_obj.is_finite_sp(gamma)
+                            if gamma < 0 || ~isfinite(gamma)
                                 gamma = 0;
                             end
 
                             % Reduce GAMMA so that the move along DPROJ also satisfies the linear constraints.
-                            ad(:) = -consts_obj.ONE;
+                            ad(:) = -1.0;
                             ad(linalg_obj.trueloc(resnew > 0)) = ...
                                 linalg_obj.matprod12(dproj, ...
                                                      amat(:, linalg_obj.trueloc(resnew > 0)));
-                            frac(:) = consts_obj.ONE;
+                            frac(:) = 1.0;
                             restmp(linalg_obj.trueloc(ad > 0)) = ...
                                 resnew(linalg_obj.trueloc(ad > 0)) ...
                                 - linalg_obj.matprod12(psd, amat(:, linalg_obj.trueloc(ad > 0)));
@@ -289,7 +265,7 @@ classdef trustregion_lincoa_mod
                                 restmp(linalg_obj.trueloc(ad > 0)) ...
                                 ./ ad(linalg_obj.trueloc(ad > 0));
                             gamma = ...
-                                min([gamma; consts_obj.ONE
+                                min([gamma; 1.0
                                      frac]); % GAMMA = MINVAL([GAMMA, ONE, FRAC(TRUELOC(AD>0))])
                         end
                     end
@@ -319,7 +295,7 @@ classdef trustregion_lincoa_mod
                 % ALPHA may be mistakenly calculated as a huge value due to rounding errors, as observed on
                 % 20221205. Therefore, we exit when DD is small. The test for DG is covered by the IF after the
                 % calculation of ALPHA.
-                if resid <= 0 || dd <= consts_obj.EPS * delsq || infnan_obj.is_nan_sp(ds)
+                if resid <= 0 || dd <= eps * delsq || isnan(ds)
                     break
                 end
                 % SQRTD: square root of a discriminant. Powell's code for SQRTD is SQRT(DS * DS + DD * RESID),
@@ -333,13 +309,13 @@ classdef trustregion_lincoa_mod
                 end
                 % ALPHA < 0 should not happen. ALPHA can be 0 or NaN when, e.g., DS or DD becomes Inf. Powell's
                 % code does not handle this.
-                if alpha <= 0 || ~infnan_obj.is_finite_sp(alpha)
+                if alpha <= 0 || ~isfinite(alpha)
                     break
                 end
 
                 % Powell's condition for the following IF: -ALPHA * DG <= TOL * REDUCT. Note that the EXIT
                 % will be triggered if DG >= 0, as ALPHA >= 0.
-                if -alpha * dg <= tol * reduct || infnan_obj.is_nan_sp(alpha * dg)
+                if -alpha * dg <= tol * reduct || isnan(alpha * dg)
                     break
                 end
 
@@ -354,13 +330,13 @@ classdef trustregion_lincoa_mod
 
                 % Make a further reduction in ALPHA if necessary to preserve feasibility.
                 alphm = alpha;
-                ad(:) = -consts_obj.ONE;
+                ad(:) = -1.0;
                 ad(linalg_obj.trueloc(resnew > 0)) = ...
                     linalg_obj.matprod12(d, amat(:, linalg_obj.trueloc(resnew > 0)));
                 frac(:) = alpha;
                 frac(linalg_obj.trueloc(ad > 0)) = ...
                     resnew(linalg_obj.trueloc(ad > 0)) ./ ad(linalg_obj.trueloc(ad > 0));
-                frac(linalg_obj.trueloc(infnan_obj.is_nan_sp(frac))) = alpha;
+                frac(linalg_obj.trueloc(isnan(frac))) = alpha;
                 jsav = 0;
                 if any(frac < alpha, 'all')
                     jsav = fortran.minloc(frac, 'dim', 1);
@@ -384,13 +360,13 @@ classdef trustregion_lincoa_mod
                 if itercg == 0 % Iff GETACT has been called, and D is not PSD but a modified step.
                     % By the definition of D, ALPHA = ONE is the largest ALPHA so that S + ALPHA*D satisfies the
                     % linear and trust region constraints.
-                    alpha = consts_obj.ONE;
+                    alpha = 1.0;
                 elseif itercg == 1 ...
                        && gamma <= 0 % Iff GETACT has been called, and D is not modified.
                     % Due to the scaling of PSD, S + D satisfies the linear and trust region constraints.
-                    alpha = max(alpha, consts_obj.ONE);
+                    alpha = max(alpha, 1.0);
                 else
-                    alpha = max(alpha, consts_obj.ZERO);
+                    alpha = max(alpha, 0.0);
                 end
 
                 % Set ALPHA to the minimum between ALPHA and ALPHM, namely the steplength obtained by minimizing
@@ -401,12 +377,12 @@ classdef trustregion_lincoa_mod
                 sold = s;
                 s = s + alpha * d;
                 ss = fortran.sum(fortran.power(s, 2), 'all');
-                if ~infnan_obj.is_finite_sp(ss)
+                if ~isfinite(ss)
                     s = sold;
                     break
                 end
                 g = g + alpha * hd;
-                if ~infnan_obj.is_finite_sp(fortran.sum(abs(g), 'all'))
+                if ~isfinite(fortran.sum(abs(g), 'all'))
                     break
                 end
 
@@ -414,7 +390,6 @@ classdef trustregion_lincoa_mod
                 restmp = resnew - alpha * ad; % Only RESTMP(TRUELOC(RESNEW > 0)) is needed.
                 resnew(linalg_obj.trueloc(resnew > 0)) = ...
                     max(consts_obj.TINYCV, restmp(linalg_obj.trueloc(resnew > 0)));
-                %%MATLAB: mask = (resnew > 0); resnew(mask) = max(TINYCV, resnew(mask) - alpha * ad(mask));
 
                 % Update RESACT. This is done iff GETACT has been called, and D is not PSD but a modified step.
                 %----------------------------------------------------------------------------------------------%
@@ -429,20 +404,20 @@ classdef trustregion_lincoa_mod
                 % In the following code, we try correcting this apparent typo, but it has little impact on the
                 % performance of LINCOA according to a test on 20220821.
                 if itercg == 0
-                    resact(1:nact) = (consts_obj.ONE - alpha * gamma) * resact(1:nact);
+                    resact(1:nact) = (1.0 - alpha * gamma) * resact(1:nact);
                     %resact(1:nact) = (ONE - gamma) * resact(1:nact)  ! Powell's code.
                 end
                 %----------------------------------------------------------------------------------------------%
 
                 % Update REDUCT, the reduction up to now.
-                reduct = reduct - alpha * (dg + consts_obj.HALF * alpha * dhd);
-                if reduct <= 0 || infnan_obj.is_nan_sp(reduct)
+                reduct = reduct - alpha * (dg + 0.5 * alpha * dhd);
+                if reduct <= 0 || isnan(reduct)
                     s = sold;
                     break
                 end
 
                 % Test for termination.
-                if alpha >= alpht || -alphm * (dg + consts_obj.HALF * alphm * dhd) <= tol * reduct
+                if alpha >= alpht || -alphm * (dg + 0.5 * alphm * dhd) <= tol * reduct
                     break
                 end
 
@@ -478,11 +453,10 @@ classdef trustregion_lincoa_mod
                     pg(:) = ...
                         linalg_obj.matprod21(qfac(:, nact + 1:n), ...
                                              linalg_obj.matprod12(g, qfac(:, nact + 1:n)));
-                    %%MATLAB: pg = qfac(:, nact+1:n) * (g' * qfac(:, nact+1:n))';
                 end
 
                 if itercg == 0 % Iff GETACT has been called, and D is not PSD but a modified step.
-                    beta = consts_obj.ZERO;
+                    beta = 0.0;
                 else
                     beta = linalg_obj.inprod(pg, hd) / dhd;
                 end
@@ -493,17 +467,11 @@ classdef trustregion_lincoa_mod
                 ngetact = ngetact_loc;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(s) == n && all(infnan_obj.is_finite_sp(s), 'all'), ...
+                debug_obj.assert(numel(s) == n && all(isfinite(s), 'all'), ...
                                  "SIZE(S) == N, S is finite", srname);
                 % Due to rounding, it may happen that ||S|| > DELTA, but ||S|| > 2*DELTA is highly improbable.
-                debug_obj.assert(linalg_obj.p_norm(s) <= consts_obj.TWO * delta, ...
-                                 "||S|| <= 2*DELTA", srname);
+                debug_obj.assert(linalg_obj.p_norm(s) <= 2.0 * delta, "||S|| <= 2*DELTA", srname);
                 debug_obj.assert(nact >= 0 && nact <= min(m, n), "0 <= NACT <= MIN(M, N)", srname);
                 debug_obj.assert(size(qfac, 1) == n && size(qfac, 2) == n, ...
                                  "SIZE(QFAC) == [N, N]", srname);
@@ -540,13 +508,10 @@ classdef trustregion_lincoa_mod
             % This function updates the trust region radius according to RATIO and DNORM.
             %--------------------------------------------------------------------------------------------------%
 
-            % Generic module
             consts_obj = prima_mat.common.consts_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             debug_obj = prima_mat.common.debug_mod();
 
 
-            % Input
             % Current trust-region radius
             % Norm of current trust-region step
             % Ratio threshold for contraction
@@ -555,12 +520,9 @@ classdef trustregion_lincoa_mod
             % Expansion factor
             % Reduction ratio
 
-            % Outputs
 
-            % Local variables
             srname = "TRRAD";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(delta_in >= dnorm && dnorm > 0, "DELTA_IN >= DNORM > 0", srname);
                 debug_obj.assert(eta1 >= 0 && eta1 <= eta2 && eta2 < 1, "0 <= ETA1 <= ETA2 < 1", ...
@@ -571,12 +533,8 @@ classdef trustregion_lincoa_mod
                                  "0 < GAMMA1 < 1 < GAMMA2", srname);
                 % By the definition of RATIO in ratio.f90, RATIO cannot be NaN unless the actual reduction is
                 % NaN, which should NOT happen due to the moderated extreme barrier.
-                debug_obj.assert(~infnan_obj.is_nan_sp(ratio), "RATIO is not NaN", srname);
+                debug_obj.assert(~isnan(ratio), "RATIO is not NaN", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if ratio <= eta1
                 delta = gamma1 * dnorm; % Powell's UOBYQA/NEWUOA.
@@ -602,11 +560,6 @@ classdef trustregion_lincoa_mod
             % %end if
             %
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(delta > 0, "DELTA > 0", srname);
             end

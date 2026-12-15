@@ -48,13 +48,11 @@ classdef initialize_lincoa_mod
             % INFO = NAN_INF_F: return because F is either NaN or +Inf
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             checkexit_obj = prima_mat.common.checkexit_mod();
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
@@ -62,32 +60,9 @@ classdef initialize_lincoa_mod
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % AMAT(Meq, N)
-            % AMAT(Mineq, N)
-            % AMAT(N, M)
-            % Beq(M)
-            % Bineq(M)
-            % XL(N)
-            % XU(N)
-            % X0(N)
 
-            % In-outputs
-            % B(M)
 
-            % Outputs
-            % IJ(2, MAX(0_IK, NPT-2*N-1))
-            % EVALUATED(NPT)
-            % CHIST(MAXCHIST)
-            % CVAL(NPT)
-            % FHIST(MAXFHIST)
-            % FVAL(NPT)
-            % XBASE(N)
-            % XHIST(N, MAXXHIST)
-            % XPT(N, NPT)
 
-            % Local variables
             solver = "LINCOA";
             srname = "INITXF";
             constr = ...
@@ -95,7 +70,6 @@ classdef initialize_lincoa_mod
                     + 2 * numel(beq) + numel(bineq), 1);
             constr_leq = NaN(size(beq));
 
-            % Sizes.
             m = numel(b);
             n = size(xpt, 1);
             npt = size(xpt, 2);
@@ -104,7 +78,6 @@ classdef initialize_lincoa_mod
             maxchist = numel(chist);
             maxhist = max([maxxhist, maxfhist, maxchist]);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", srname);
                 debug_obj.assert(m >= 0, "M >= 0", srname);
@@ -120,7 +93,7 @@ classdef initialize_lincoa_mod
                 debug_obj.assert(numel(xbase) == n, "SIZE(XBASE) == N", srname);
                 debug_obj.assert(numel(xl) == n && numel(xu) == n, "SIZE(XL) == N == SIZE(XU)", ...
                                  srname);
-                debug_obj.assert(numel(x0) == n && all(infnan_obj.is_finite_sp(x0), 'all'), ...
+                debug_obj.assert(numel(x0) == n && all(isfinite(x0), 'all'), ...
                                  "SIZE(X0) == N, X0 is finite", srname);
                 debug_obj.assert(numel(fval) == npt, "SIZE(FVAL) == NPT", srname);
                 debug_obj.assert(numel(cval) == npt, "SIZE(CVAL) == NPT", srname);
@@ -132,10 +105,6 @@ classdef initialize_lincoa_mod
                 debug_obj.assert(maxchist * (maxchist - maxhist) == 0, ...
                                  "SIZE(CHIST) == 0 or MAXHIST", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Initialize INFO to the default value. At return, an INFO different from this value will indicate
             % an abnormal return.
@@ -155,15 +124,15 @@ classdef initialize_lincoa_mod
             % N.B.: 1. Initializing them to NaN would be more reasonable (NaN is not available in Fortran).
             % 2. Do not initialize the models if the current initialization aborts due to abnormality. Otherwise,
             % errors or exceptions may occur, as FVAL and XPT etc are uninitialized.
-            xhist(:) = -consts_obj.REALMAX;
-            fhist(:) = consts_obj.REALMAX;
-            chist(:) = consts_obj.REALMAX;
-            fval(:) = consts_obj.REALMAX;
-            cval(:) = consts_obj.REALMAX;
+            xhist(:) = -realmax;
+            fhist(:) = realmax;
+            chist(:) = realmax;
+            fval(:) = realmax;
+            cval(:) = realmax;
 
             % Set the nonzero coordinates of XPT(K,.), K=1,2,...,min[2*N+1,NPT], but they may be altered
             % later to make a constraint violation sufficiently large.
-            xpt(:, 1) = consts_obj.ZERO;
+            xpt(:, 1) = 0.0;
             xpt(:, 2:n + 1) = rhobeg * linalg_obj.eye1(n);
             xpt(:, n + 2:npt) = ...
                 -rhobeg ...
@@ -187,11 +156,9 @@ classdef initialize_lincoa_mod
             % Define FEASIBLE, which will be used when defining KOPT.
             for k = 1:npt
                 % Internally, we use AMAT and B to evaluate the constraints.
-                cval(k) = ...
-                    linalg_obj.maximum1([consts_obj.ZERO
-                                         linalg_obj.matprod12(xpt(:, k), amat) - b]);
-                if infnan_obj.is_nan_sp(cval(k))
-                    cval(k) = consts_obj.REALMAX;
+                cval(k) = linalg_obj.maximum1([0.0; linalg_obj.matprod12(xpt(:, k), amat) - b]);
+                if isnan(cval(k))
+                    cval(k) = realmax;
                 end
                 % Powell's implementation contains the following procedure that shifts every infeasible point if
                 % necessary so that its constraint violation is at least 0.2*RHOBEG. According to a test on
@@ -210,8 +177,8 @@ classdef initialize_lincoa_mod
 
             % Set FVAL by evaluating F. Totally parallelizable except for FMSG.
             % IXL and IXU are the indices of the nontrivial lower and upper bounds, respectively.
-            memory_obj.alloc_ivector(nnz(xl > -consts_obj.BOUNDMAX)); % Removable in F2003.
-            memory_obj.alloc_ivector(nnz(xu < consts_obj.BOUNDMAX)); % Removable in F2003.
+            memory_obj.alloc_ivector(nnz(xl > -consts_obj.BOUNDMAX));
+            memory_obj.alloc_ivector(nnz(xu < consts_obj.BOUNDMAX));
             ixl = linalg_obj.trueloc(xl > -consts_obj.BOUNDMAX);
             ixu = linalg_obj.trueloc(xu < consts_obj.BOUNDMAX);
             for k = 1:npt
@@ -222,7 +189,7 @@ classdef initialize_lincoa_mod
                 constr(:) = ...
                     [xl(ixl) - x(ixl); x(ixu) - xu(ixu); -constr_leq; constr_leq
                      linalg_obj.matprod21(Aineq, x) - bineq];
-                cstrv = linalg_obj.maximum1([consts_obj.ZERO; constr]);
+                cstrv = linalg_obj.maximum1([0.0; constr]);
 
                 % Print a message about the function evaluation according to IPRINT.
                 message_obj.fmsg(solver, "Initialization", iprint, k, rhobeg, f, x, ...
@@ -251,15 +218,7 @@ classdef initialize_lincoa_mod
             % necessary, or KOPT defined below may become 0 if EVALUATED .AND. FEASIBLE is all FALSE.
             feasible(fortran.minloc(cval, 'mask', evaluated, 'dim', 1)) = true;
             kopt = fortran.minloc(fval, 'mask', evaluated & feasible, 'dim', 1);
-            %%MATLAB:
-            %%fopt = min(fval(evaluated & feasible));
-            %%kopt = find(evaluated & feasible & ~(fval > fopt), 1, 'first');
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(ij, 1) == 2 && size(ij, 2) == max(0, npt - 2 * n - 1), ...
                                  "SIZE(IJ) == [2, NPT - 2*N - 1]", srname);
@@ -268,21 +227,16 @@ classdef initialize_lincoa_mod
                                  srname);
                 debug_obj.assert(nf <= npt, "NF <= NPT", srname);
                 debug_obj.assert(kopt >= 1 && kopt <= nf, "1 <= KOPT <= NF", srname);
-                debug_obj.assert(numel(xbase) == n ...
-                                 && all(infnan_obj.is_finite_sp(xbase), 'all'), ...
+                debug_obj.assert(numel(xbase) == n && all(isfinite(xbase), 'all'), ...
                                  "SIZE(XBASE) == N, XBASE is finite", srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(numel(cval) == npt ...
-                                 && ~any(evaluated ...
-                                         & (infnan_obj.is_nan_sp(cval) ...
-                                            | infnan_obj.is_posinf_sp(cval)), 'all'), ...
+                                 && ~any(evaluated & (isnan(cval) | cval == Inf), 'all'), ...
                                  "SIZE(CVAL) == NPT and CVAL is not NaN or +Inf", srname);
                 debug_obj.assert(numel(fval) == npt ...
-                                 && ~any(evaluated ...
-                                         & (infnan_obj.is_nan_sp(fval) ...
-                                            | infnan_obj.is_posinf_sp(fval)), 'all'), ...
+                                 && ~any(evaluated & (isnan(fval) | fval == Inf), 'all'), ...
                                  "SIZE(FVAL) == NPT and FVAL is not NaN or +Inf", srname);
                 debug_obj.assert(~any(evaluated & feasible & fval < fval(kopt), 'all'), ...
                                  "FVAL(KOPT) = MINVAL(FVAL)", srname);
@@ -293,11 +247,10 @@ classdef initialize_lincoa_mod
                 % LINCOA always starts with a feasible point.
                 if m > 0
                     debug_obj.assert(all(linalg_obj.matprod12(xpt(:, 1), amat) - b ...
-                                         <= max(fortran.power(consts_obj.TEN, ...
+                                         <= max(fortran.power(10.0, ...
                                                               max(-12, -consts_obj.MAXPOW10)), ...
-                                                100.0 * consts_obj.EPS) ...
-                                            * (consts_obj.ONE ...
-                                               + fortran.sum(abs(xpt(:, 1)), 'all') ...
+                                                100.0 * eps) ...
+                                            * (1.0 + fortran.sum(abs(xpt(:, 1)), 'all') ...
                                                + fortran.sum(abs(b), 'all')), 'all'), ...
                                      "The starting point is feasible", srname);
                 end
@@ -311,33 +264,22 @@ classdef initialize_lincoa_mod
             % This subroutine initializes [IDZ, BMAT, ZMAT] which represents the matrix H in (3.12) of the
             % NEWUOA paper (see also (2.7) of the BOBYQA paper).
             %--------------------------------------------------------------------------------------------------%
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             %use, non_intrinsic :: powalg_mod, only : errh
 
 
-            % Inputs
-            % IJ(2, MAX(0_IK, NPT - 2_IK * N - 1_IK))
-            % XPT(N, NPT)
             % N.B.: XPT is essentially only used for debugging, to test the error in the initial H. The initial
             % ZMAT and BMAT are completely defined by RHOBEG and IJ.
 
-            % Outputs
-            % BMAT(N, NPT + N)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Local variables
             srname = "INITH";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(size(ij, 1) == 2 && size(ij, 2) == max(0, npt - 2 * n - 1), ...
@@ -345,24 +287,20 @@ classdef initialize_lincoa_mod
                 debug_obj.assert(all(ij >= 1 & ij <= 2 * n, 'all'), "1 <= IJ <= 2*N", srname);
                 debug_obj.assert(all(ij(1, :).' ~= ij(2, :).', 'all'), "IJ(1, :) /= IJ(2, :)", ...
                                  srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(bmat, 1) == n && size(bmat, 2) == npt + n, ...
                                  "SIZE(BMAT)==[N, NPT+N]", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             rhobeg = max(abs(xpt(:, 2))); % Read RHOBEG from XPT.
             rhosq = fortran.power(rhobeg, 2);
 
             % Set BMAT.
-            recip = consts_obj.ONE / rhobeg;
-            reciq = consts_obj.HALF / rhobeg;
-            bmat(:) = consts_obj.ZERO;
+            recip = 1.0 / rhobeg;
+            reciq = 0.5 / rhobeg;
+            bmat(:) = 0.0;
             if npt <= 2 * n + 1
                 % Set BMAT(1 : NPT-N-1, :)
                 bmat(1:npt - n - 1, 2:npt - n) = reciq * linalg_obj.eye1(npt - n - 1);
@@ -371,16 +309,16 @@ classdef initialize_lincoa_mod
                 bmat(npt - n:n, 1) = -recip;
                 bmat(npt - n:n, npt - n + 1:n + 1) = recip * linalg_obj.eye1(2 * n - npt + 1);
                 bmat(npt - n:n, 2 * npt - n:npt + n) = ...
-                    -(consts_obj.HALF * rhosq) * linalg_obj.eye1(2 * n - npt + 1);
+                    -(0.5 * rhosq) * linalg_obj.eye1(2 * n - npt + 1);
             else
                 bmat(:, 2:n + 1) = reciq * linalg_obj.eye1(n);
                 bmat(:, n + 2:2 * n + 1) = -reciq * linalg_obj.eye1(n);
             end
 
             % Set ZMAT.
-            recip = consts_obj.ONE / rhosq;
-            reciq = fortran.sqrt(consts_obj.HALF) / rhosq;
-            zmat(:) = consts_obj.ZERO;
+            recip = 1.0 / rhosq;
+            reciq = fortran.sqrt(0.5) / rhosq;
+            zmat(:) = 0.0;
             if npt <= 2 * n + 1
                 zmat(1, :) = -reciq - reciq;
                 zmat(2:npt - n, :) = reciq * linalg_obj.eye1(npt - n - 1);
@@ -402,18 +340,13 @@ classdef initialize_lincoa_mod
             idz = 1;
 
             if nargout >= 4
-                if any(infnan_obj.is_nan_sp(bmat), 'all') || any(infnan_obj.is_nan_sp(zmat), 'all')
+                if any(isnan(bmat), 'all') || any(isnan(zmat), 'all')
                     info = infos_obj.NAN_INF_MODEL;
                 else
                     info = infos_obj.INFO_DFT;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);

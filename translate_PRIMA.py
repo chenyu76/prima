@@ -219,21 +219,27 @@ if __name__ == "__main__":
 
     prima_mode = False
     translate(
-        [
-            "-r",
-            str(preprocess_dir),
-            "-o",
-            str(output_dir),
-            "--create-setup-m",
-            "--prima" if prima_mode else "--try-bit-consistency",
-            # "--no-simplify",
-            "--as-package",
-            package_name,
-            "--preamble",
-            FILE_PREAMBLE,
-            "--max-column-width",
-            "100",
-        ]
+        (
+            [
+                "-r",
+                str(preprocess_dir),
+                "-o",
+                str(output_dir),
+                "--create-setup-m",
+                # "--no-simplify",
+                "--as-package",
+                package_name,
+                "--preamble",
+                FILE_PREAMBLE,
+                "--max-column-width",
+                "100",
+            ]
+            + (
+                ["--prima", "2"]
+                if prima_mode
+                else ["--prima", "1", "--try-bit-consistency"]
+            )
+        ),
     )
 
     if preprocess_dir.exists():

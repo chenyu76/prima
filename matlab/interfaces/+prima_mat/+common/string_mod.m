@@ -125,16 +125,11 @@ classdef string_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "REAL2STR_SCALAR";
             % The number of decimal digits to print
             % The number of digits in the exponent
             % The width of the printed X
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'ndgt', NaN);
             addParameter(ipObj, 'nexp', NaN);
@@ -156,10 +151,6 @@ classdef string_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if ismember('ndgt', ipObj.UsingDefaults)
                 % By default, we print at most the same number of decimal digits as the double precision.
                 ndgt_loc = min(floor(-log10(eps(class(x)))), floor(-log10(eps('double')))) + 1;
@@ -176,7 +167,7 @@ classdef string_mod
             end
             nexp_loc = min(nexp_loc, floor(double(obj.MAX_NUM_STR_LEN - 5) / 2.0));
 
-            if infnan_obj.is_finite_sp(x)
+            if isfinite(x)
                 wx = ndgt_loc + nexp_loc + 5;
                 debug_obj.validate(wx <= obj.MAX_NUM_STR_LEN, ...
                                    "The width of the printed number is at most " ...
@@ -194,36 +185,24 @@ classdef string_mod
                 s = obj.strip(str); % Remove the leading and trailing spaces, if any.
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(strlength(s) > 0 && strlength(s) <= obj.MAX_NUM_STR_LEN, ...
                                  "0 < LEN(S) <= MAX_NUM_STR_LEN", srname);
-                debug_obj.assert(infnan_obj.is_nan_sp(x) ...
-                                 == infnan_obj.is_nan_sp(obj.str2real(s)), ...
+                debug_obj.assert(isnan(x) == isnan(obj.str2real(s)), ...
                                  "IS_NAN(X) .EQV. IS_NAN(STR2REAL(S))", srname);
                 % The assertions concerning the infiniteness of X may fail due to the limited precision of
                 % printing. Thus we relax the assertions as below.
                 %call assert(is_posinf(x) .eqv. is_posinf(str2real(s)), 'IS_POSINF(X) .EQV. IS_POSINF(STR2REAL(S))', srname)
                 %call assert(is_neginf(x) .eqv. is_neginf(str2real(s)), 'IS_NEGINF(X) .EQV. IS_NEGINF(STR2REAL(S))', srname)
-                debug_obj.assert((x ...
-                                  >= consts_obj.REALMAX ...
-                                     * (1.0 - fortran.power(10.0, -ndgt_loc))) ...
+                debug_obj.assert((x >= realmax * (1.0 - fortran.power(10.0, -ndgt_loc))) ...
                                  == (obj.str2real(s) ...
-                                     >= consts_obj.REALMAX ...
-                                        * (1.0 - fortran.power(10.0, -ndgt_loc))), ...
+                                     >= realmax * (1.0 - fortran.power(10.0, -ndgt_loc))), ...
                                  "IS_POSINF(X) .EQV. IS_POSINF(STR2REAL(S))", srname);
-                debug_obj.assert((x ...
-                                  <= -consts_obj.REALMAX ...
-                                     * (1.0 - fortran.power(10.0, -ndgt_loc))) ...
+                debug_obj.assert((x <= -realmax * (1.0 - fortran.power(10.0, -ndgt_loc))) ...
                                  == (obj.str2real(s) ...
-                                     <= -consts_obj.REALMAX ...
-                                        * (1.0 - fortran.power(10.0, -ndgt_loc))), ...
+                                     <= -realmax * (1.0 - fortran.power(10.0, -ndgt_loc))), ...
                                  "IS_NEGINF(X) .EQV. IS_NEGINF(STR2REAL(S))", srname);
-                if abs(x) < consts_obj.REALMAX
+                if abs(x) < realmax
                     debug_obj.assert(abs(x - obj.str2real(s)) ...
                                      <= abs(x) * fortran.power(10.0, -ndgt_loc), ...
                                      "STR2REAL(S) == X", srname);
@@ -240,9 +219,6 @@ classdef string_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             memory_obj = prima_mat.common.memory_mod();
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "REAL2STR_VECTOR";
             spaces = "  "; % The spaces between two entries in a row
             % The number of rows
@@ -253,7 +229,6 @@ classdef string_mod
             % The length of the string
             % The width of each entry in X
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'ndgt', NaN);
             addParameter(ipObj, 'nexp', NaN);
@@ -279,10 +254,6 @@ classdef string_mod
                     debug_obj.assert(nx >= 1, "NX >= 1", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Quick return if X is empty.
             if numel(x) <= 0
@@ -345,10 +316,6 @@ classdef string_mod
                     j = j + strlength(spaces);
                 end
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
         function x = str2real(~, s)

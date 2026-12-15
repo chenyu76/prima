@@ -80,13 +80,11 @@ classdef bobyqb_mod
             %   XBASE + XOPT + D is the vector of variables for the next call of CALFUN.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             checkexit_obj = prima_mat.common.checkexit_mod();
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod(); %, wassert, validate
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             message_obj = prima_mat.common.message_mod();
@@ -104,19 +102,9 @@ classdef bobyqb_mod
             update_bobyqa_obj = prima_mat.bobyqa.update_bobyqa_mod();
 
 
-            % Inputs
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % XL(N)
-            % XU(N)
 
-            % In-outputs
-            % X(N)
 
-            % Outputs
-            % FHIST(MAXFHIST)
-            % XHIST(N, MAXXHIST)
 
-            % Local variables
             solver = "BOBYQA";
             srname = "BOBYQB";
             bmat = NaN(numel(x), npt + numel(x));
@@ -138,13 +126,11 @@ classdef bobyqb_mod
             zmat = NaN(npt, npt - numel(x) - 1);
             trtol = 1.0e-2; % Convergence tolerance of trust-region subproblem solver
 
-            % Sizes.
             n = numel(x);
             maxxhist = size(xhist, 2);
             maxfhist = numel(fhist);
             maxhist = max(maxxhist, maxfhist);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
@@ -157,9 +143,9 @@ classdef bobyqb_mod
                 debug_obj.assert(rhobeg >= rhoend && rhoend > 0, "RHOBEG >= RHOEND > 0", srname);
                 debug_obj.assert(numel(xl) == n && numel(xu) == n, "SIZE(XL) == N == SIZE(XU)", ...
                                  srname);
-                debug_obj.assert(all(rhobeg <= (xu - xl) ./ consts_obj.TWO, 'all'), ...
+                debug_obj.assert(all(rhobeg <= (xu - xl) ./ 2.0, 'all'), ...
                                  "RHOBEG <= MINVAL(XU-XL)/2", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(x), 'all'), "X is finite", srname);
+                debug_obj.assert(all(isfinite(x), 'all'), "X is finite", srname);
                 debug_obj.assert(all(x >= xl & (x <= xl | x - xl >= rhobeg), 'all'), ...
                                  "X == XL or X - XL >= RHOBEG", srname);
                 debug_obj.assert(all(x <= xu & (x >= xu | xu - x >= rhobeg), 'all'), ...
@@ -171,10 +157,6 @@ classdef bobyqb_mod
                 debug_obj.assert(maxfhist * (maxfhist - maxhist) == 0, ...
                                  "SIZE(FHIST) == 0 or MAXHIST", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Initialize XBASE, XPT, SL, SU, FVAL, and KOPT, together with the history, NF, and IJ.
             [x, ij, kopt, nf, fhist, fval, sl, su, xbase, xhist, xpt, subinfo] = ...
@@ -208,9 +190,8 @@ classdef bobyqb_mod
                 % Initialize the quadratic represented by [GOPT, HQ, PQ], so that its gradient at XBASE+XOPT is
                 % GOPT; its Hessian is HQ + sum_{K=1}^NPT PQ(K)*XPT(:, K)*XPT(:, K)'.
                 [gopt, hq, pq] = initialize_bobyqa_obj.initq(ij, fval, xpt, gopt, hq, pq);
-                if ~(all(infnan_obj.is_finite_sp(gopt), 'all') ...
-                     && all(infnan_obj.is_finite_sp(hq), 'all') ...
-                     && all(infnan_obj.is_finite_sp(pq), 'all'))
+                if ~(all(isfinite(gopt), 'all') && all(isfinite(hq), 'all') ...
+                     && all(isfinite(pq), 'all'))
                     subinfo = infos_obj.NAN_INF_MODEL;
                 end
             end
@@ -222,19 +203,17 @@ classdef bobyqb_mod
                 [xhist, fhist] = history_obj.rangehist(nf, xhist, fhist);
                 % Print a return message according to IPRINT.
                 message_obj.retmsg(solver, info, iprint, nf, f, x);
-                % Postconditions
                 if consts_obj.DEBUGGING
                     debug_obj.assert(nf <= maxfun, "NF <= MAXFUN", srname);
-                    debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                    debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                      "SIZE(X) == N, X does not contain NaN", srname);
                     debug_obj.assert(all(x >= xl, 'all') && all(x <= xu, 'all'), ...
                                      "XL <= X <= XU", srname);
-                    debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                     "F is not NaN/+Inf", srname);
+                    debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                      "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                          'all'), "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                     "XHIST does not contain NaN", srname);
                     % The last calculated X can be Inf (finite + finite can be Inf numerically).
                     for k = 1:min(nf, maxxhist)
                         debug_obj.assert(all(xhist(:, k) >= xl, 'all') ...
@@ -242,9 +221,9 @@ classdef bobyqb_mod
                                          srname);
                     end
                     debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                          | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                          'all'), "FHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                          | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                     "FHIST does not contain NaN/+Inf", srname);
                     debug_obj.assert(~any(fhist(1:min(nf, maxfhist)) < f, 'all'), ...
                                      "F is the smallest in FHIST", srname);
                 end
@@ -259,12 +238,12 @@ classdef bobyqb_mod
             % No need to initialize SHORTD unless MAXTR < 1, but some compilers may complain if we do not do it.
             rho = rhobeg;
             delta = rho;
-            ebound = consts_obj.ZERO;
+            ebound = 0.0;
             rescued = false;
             shortd = false;
-            ratio = -consts_obj.ONE;
-            dnorm_rec(:) = consts_obj.REALMAX;
-            moderr_rec(:) = consts_obj.REALMAX;
+            ratio = -1.0;
+            dnorm_rec(:) = realmax;
+            moderr_rec(:) = realmax;
             knew_tr = 0;
             itest = 0;
 
@@ -275,7 +254,7 @@ classdef bobyqb_mod
             % T. M. Ragonneau's thesis: "Model-Based Derivative-Free Optimization Methods and Software".
             % According to test on 20230613, for BOBYQA, this Powellful updating scheme of DELTA works better
             % than setting directly DELTA = MAX(NEW_DELTA, RHO).
-            gamma3 = max(consts_obj.ONE, min(0.75 * gamma2, 1.5));
+            gamma3 = max(1.0, min(0.75 * gamma2, 1.5));
 
             % MAXTR is the maximal number of trust-region iterations. Here, we set it to HUGE(MAXTR) - 1 so that
             % the algorithm will not terminate due to MAXTR. However, this may not be allowed in other languages
@@ -286,7 +265,7 @@ classdef bobyqb_mod
             % loop. See
             % https://fortran-lang.discourse.group/t/loop-variable-reaching-integer-huge-causes-infinite-loop
             % https://fortran-lang.discourse.group/t/loops-dont-behave-like-they-should
-            maxtr = intmax('int32') - 1; %%MATLAB: maxtr = 10 * maxfun;
+            maxtr = intmax('int32') - 1;
             info = infos_obj.MAXTR_REACHED;
 
             % Begin the iterative procedure.
@@ -301,9 +280,7 @@ classdef bobyqb_mod
                     trustregion_bobyqa_obj.trsbox(delta, gopt, hq, pq, sl, su, trtol, ...
                                                   xpt(:, kopt), xpt, d);
                 dnorm = min(delta, linalg_obj.p_norm(d));
-                shortd = ...
-                    dnorm ...
-                    <= consts_obj.HALF * rho; % `<=` works better than `<` in case of underflow.
+                shortd = dnorm <= 0.5 * rho; % `<=` works better than `<` in case of underflow.
 
                 % Set QRED to the reduction of the quadratic model when the move D is made from XOPT. QRED
                 % should be positive. If it is nonpositive due to rounding errors, we will not take this step.
@@ -324,7 +301,7 @@ classdef bobyqb_mod
                 % When this occurs, the algorithm takes the view that the work for the current RHO is complete,
                 % and hence it will reduce RHO, which will enhance the resolution of the algorithm in general.
                 if shortd || trfail
-                    delta = consts_obj.TENTH * delta;
+                    delta = 0.1 * delta;
                     if delta <= gamma3 * rho
                         delta = rho; % Set DELTA to RHO when it is close to or below.
                     end
@@ -382,7 +359,7 @@ classdef bobyqb_mod
                     den(:) = powalg_obj.calden(kopt, bmat, d, xpt, zmat);
                     to_rescue = ...
                         ximproved ...
-                        && ~(infnan_obj.is_finite_sp(fortran.sum(abs(vlag), 'all')) ...
+                        && ~(isfinite(fortran.sum(abs(vlag), 'all')) ...
                              && any(den > max(fortran.power(vlag(1:npt), 2)), 'all'));
                     % Below are some alternatives conditions for calling RESCUE. They perform fairly well.
                     % %to_rescue = .false.  ! Do not call RESCUE at all.
@@ -406,8 +383,8 @@ classdef bobyqb_mod
                             break
                         end
                         rescued = true;
-                        dnorm_rec(:) = consts_obj.REALMAX;
-                        moderr_rec(:) = consts_obj.REALMAX;
+                        dnorm_rec(:) = realmax;
+                        moderr_rec(:) = realmax;
 
                         % RESCUE shifts XBASE to the best point before RESCUE. Update D, MODERR, and XIMPROVED.
                         % Do NOT calculate QRED according to this D, as it is not really a trust region step.
@@ -443,9 +420,8 @@ classdef bobyqb_mod
                         [itest, gopt, hq, pq] = ...
                             update_bobyqa_obj.tryqalt(bmat, fval - fval(kopt), ratio, sl, su, ...
                                                       xpt(:, kopt), xpt, zmat, itest, gopt, hq, pq);
-                        if ~(all(infnan_obj.is_finite_sp(gopt), 'all') ...
-                             && all(infnan_obj.is_finite_sp(hq), 'all') ...
-                             && all(infnan_obj.is_finite_sp(pq), 'all'))
+                        if ~(all(isfinite(gopt), 'all') && all(isfinite(hq), 'all') ...
+                             && all(isfinite(pq), 'all'))
                             info = infos_obj.NAN_INF_MODEL;
                             break
                         end
@@ -468,10 +444,8 @@ classdef bobyqb_mod
                     all(abs(moderr_rec) <= ebound, 'all') && all(dnorm_rec <= rho, 'all');
                 % CLOSE_ITPSET: Are the interpolation points close to XOPT?
                 distsq(:) = fortran.sum(fortran.power(xpt - xpt(:, kopt), 2), 1);
-                %%MATLAB: distsq = sum((xpt - xpt(:, kopt)).^2)  % Implicit expansion
                 close_itpset = ...
-                    all(distsq ...
-                        <= max(fortran.power(delta, 2), fortran.power(consts_obj.TEN * rho, 2)), ...
+                    all(distsq <= max(fortran.power(delta, 2), fortran.power(10.0 * rho, 2)), ...
                         'all');
                 % Below are some alternative definitions of CLOSE_ITPSET.
                 % N.B.: The threshold for CLOSE_ITPSET is at least DELBAR, the trust region radius for GEOSTEP.
@@ -535,9 +509,7 @@ classdef bobyqb_mod
 
                     % Set DELBAR, which will be used as the trust-region radius for the geometry-improving
                     % scheme GEOSTEP. Note that DELTA has been updated before arriving here.
-                    delbar = ...
-                        max(min(consts_obj.TENTH * fortran.sqrt(max(distsq)), delta), ...
-                            rho); % Powell's code
+                    delbar = max(min(0.1 * fortran.sqrt(max(distsq)), delta), rho); % Powell's code
                     %delbar = rho  ! Powell's UOBYQA code
                     %delbar = max(min(TENTH * sqrt(maxval(distsq)), HALF * delta), rho)  ! Powell's NEWUOA code
                     %delbar = max(TENTH * delta, rho)  ! Powell's LINCOA code
@@ -561,8 +533,8 @@ classdef bobyqb_mod
                     vlag(:) = powalg_obj.calvlag_lfqint(kopt, bmat, d, xpt, zmat);
                     den(:) = powalg_obj.calden(kopt, bmat, d, xpt, zmat);
                     to_rescue = ...
-                        ~(infnan_obj.is_finite_sp(fortran.sum(abs(vlag), 'all')) ...
-                          && den(knew_geo) > consts_obj.HALF * fortran.power(vlag(knew_geo), 2));
+                        ~(isfinite(fortran.sum(abs(vlag), 'all')) ...
+                          && den(knew_geo) > 0.5 * fortran.power(vlag(knew_geo), 2));
                     if to_rescue
                         if rescued
                             info = ...
@@ -579,8 +551,8 @@ classdef bobyqb_mod
                             break
                         end
                         rescued = true;
-                        dnorm_rec(:) = consts_obj.REALMAX;
-                        moderr_rec(:) = consts_obj.REALMAX;
+                        dnorm_rec(:) = realmax;
+                        moderr_rec(:) = realmax;
                     else
                         % Calculate the next value of the objective function.
                         x = ...
@@ -632,9 +604,8 @@ classdef bobyqb_mod
                         [gopt, hq, pq] = ...
                             update_bobyqa_obj.updateq(knew_geo, ximproved, bmat, d, moderr, ...
                                                       xdrop, xosav, xpt, zmat, gopt, hq, pq);
-                        if ~(all(infnan_obj.is_finite_sp(gopt), 'all') ...
-                             && all(infnan_obj.is_finite_sp(hq), 'all') ...
-                             && all(infnan_obj.is_finite_sp(pq), 'all'))
+                        if ~(all(isfinite(gopt), 'all') && all(isfinite(hq), 'all') ...
+                             && all(isfinite(pq), 'all'))
                             info = infos_obj.NAN_INF_MODEL;
                             break
                         end
@@ -648,15 +619,15 @@ classdef bobyqb_mod
                         info = infos_obj.SMALL_TR_RADIUS;
                         break
                     end
-                    delta = max(consts_obj.HALF * rho, redrho_obj.redrho(rho, rhoend));
+                    delta = max(0.5 * rho, redrho_obj.redrho(rho, rhoend));
                     rho = redrho_obj.redrho(rho, rhoend);
                     % Print a message about the reduction of RHO according to IPRINT.
                     message_obj.rhomsg(solver, iprint, nf, delta, fval(kopt), rho, ...
                                        xbase + xpt(:, kopt));
                     % DNORM_REC and MODERR_REC are corresponding to the recent function evaluations with
                     % the current RHO. Update them after reducing RHO.
-                    dnorm_rec(:) = consts_obj.REALMAX;
-                    moderr_rec(:) = consts_obj.REALMAX;
+                    dnorm_rec(:) = realmax;
+                    moderr_rec(:) = realmax;
                 end % End of IF (REDUCE_RHO). The procedure of reducing RHO ends.
 
                 % Shift XBASE if XOPT may be too far from XBASE.
@@ -667,8 +638,8 @@ classdef bobyqb_mod
                 if fortran.sum(fortran.power(xpt(:, kopt), 2), 'all') ...
                    >= 1000.0 * fortran.power(delta, 2)
                     % Other possible criteria: SUM(XOPT**2) >= 1.0E4*DELTA**2, SUM(XOPT**2) >= 1.0E4*RHO**2.
-                    sl = min(sl - xpt(:, kopt), consts_obj.ZERO);
-                    su = max(su - xpt(:, kopt), consts_obj.ZERO);
+                    sl = min(sl - xpt(:, kopt), 0.0);
+                    su = max(su - xpt(:, kopt), 0.0);
                     [xbase, xpt, bmat, hq] = ...
                         shiftbase_obj.shiftbase_lfqint(kopt, xbase, xpt, zmat, bmat, pq, hq);
                     xbase = max(xl, min(xu, xbase));
@@ -686,8 +657,7 @@ classdef bobyqb_mod
             end % End of DO TR = 1, MAXTR. The iterative procedure ends.
 
             % Return from the calculation, after trying the Newton-Raphson step if it has not been tried yet.
-            if info == infos_obj.SMALL_TR_RADIUS && shortd && dnorm > consts_obj.TENTH * rhoend ...
-               && nf < maxfun
+            if info == infos_obj.SMALL_TR_RADIUS && shortd && dnorm > 0.1 * rhoend && nf < maxfun
                 x = ...
                     xinbd_obj.xinbd(xbase, xpt(:, kopt) + d, xl, xu, sl, ...
                                     su); % In precise arithmetic, X = XBASE + XOPT + D.
@@ -701,7 +671,7 @@ classdef bobyqb_mod
             end
 
             % Choose the [X, F] to return: either the current [X, F] or [XBASE + XOPT, FOPT].
-            if fval(kopt) < f || infnan_obj.is_nan_sp(f)
+            if fval(kopt) < f || isnan(f)
                 x = ...
                     xinbd_obj.xinbd(xbase, xpt(:, kopt), xl, xu, sl, ...
                                     su); % In precise arithmetic, X = XBASE + XOPT.
@@ -714,32 +684,26 @@ classdef bobyqb_mod
             % Print a return message according to IPRINT.
             message_obj.retmsg(solver, info, iprint, nf, f, x);
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf <= maxfun, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
                 debug_obj.assert(all(x >= xl, 'all') && all(x <= xu, 'all'), "XL <= X <= XU", ...
                                  srname);
-                debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                 "F is not NaN/+Inf", srname);
+                debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                 debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                  "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
                 for k = 1:min(nf, maxxhist)
                     debug_obj.assert(all(xhist(:, k) >= xl, 'all') ...
                                      && all(xhist(:, k) <= xu, 'all'), "XL <= XHIST <= XU", srname);
                 end
                 debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                      | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 debug_obj.assert(~any(fhist(1:min(nf, maxfhist)) < f, 'all'), ...
                                  "F is the smallest in FHIST", srname);
             end
@@ -754,31 +718,24 @@ classdef bobyqb_mod
             % paragraphs surrounding (6.8)--(6.11).
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ERRBD";
             bfirst = NaN(size(d));
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(crvmin >= 0, "CRVMIN >= 0", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 debug_obj.assert(numel(gopt) == n, "SIZE(GOPT) == N", srname);
                 debug_obj.assert(size(hq, 1) == n && linalg_obj.issymmetric(hq), ...
@@ -787,16 +744,12 @@ classdef bobyqb_mod
                 debug_obj.assert(rho > 0, "RHO > 0", srname);
                 debug_obj.assert(numel(sl) == n && numel(su) == n, "SIZE(SL) == N == SIZE(SU)", ...
                                  srname);
-                debug_obj.assert(numel(xopt) == n && all(infnan_obj.is_finite_sp(xopt), 'all'), ...
+                debug_obj.assert(numel(xopt) == n && all(isfinite(xopt), 'all'), ...
                                  "SIZE(XOPT) == N, XOPT is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(all(xopt >= sl & xopt <= su, 'all'), "SL <= XOPT <= SU", srname);
                 debug_obj.assert(all(xpt >= sl & xpt <= su, 'all'), "SL <= XPT <= SU", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             xnew = xopt + d;
             gnew = gopt + powalg_obj.hess_mul(d, xpt, pq, 'hq', hq);
@@ -804,18 +757,12 @@ classdef bobyqb_mod
             bfirst(linalg_obj.trueloc(xnew <= sl)) = gnew(linalg_obj.trueloc(xnew <= sl)) * rho;
             bfirst(linalg_obj.trueloc(xnew >= su)) = -gnew(linalg_obj.trueloc(xnew >= su)) * rho;
             bsecond = ...
-                consts_obj.HALF ...
-                * (linalg_obj.diag(hq) + linalg_obj.matprod21(fortran.power(xpt, 2), pq)) ...
+                0.5 * (linalg_obj.diag(hq) + linalg_obj.matprod21(fortran.power(xpt, 2), pq)) ...
                 * fortran.power(rho, 2);
             ebound = min(max(bfirst, bfirst + bsecond));
             if crvmin > 0
                 ebound = min(ebound, 0.125 * crvmin * fortran.power(rho, 2));
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 

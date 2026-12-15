@@ -40,40 +40,29 @@ classdef geometry_newuoa_mod
             % landscape of the function sufficiently.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % D(N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Outputs
 
-            % Local variables
             srname = "SETDROP_TR";
             distsq = NaN(size(xpt, 2), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
                 debug_obj.assert(kopt >= 1 && kopt <= npt, "1 <= KOPT <= NPT", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 debug_obj.assert(delta >= rho && rho > 0, "DELTA >= RHO > 0", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(bmat, 1) == n && size(bmat, 2) == npt + n, ...
                                  "SIZE(BMAT)==[N, NPT+N]", srname);
                 debug_obj.assert(linalg_obj.issymmetric(bmat(:, npt + 1:npt + n)), ...
@@ -81,10 +70,6 @@ classdef geometry_newuoa_mod
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Calculate the distance squares between the interpolation points and the "optimal point". When
             % identifying the optimal point, it is reasonable to take into account the new trust-region trial
@@ -102,16 +87,12 @@ classdef geometry_newuoa_mod
             % corrected in our implementation of LINCOA, yet it does not boost the performance.
             if ximproved
                 distsq(:) = fortran.sum(fortran.power(xpt - (xpt(:, kopt) + d), 2), 1);
-                %%MATLAB: distsq = sum((xpt - (xpt(:, kopt) + d)).^2)  % d should be a column! Implicit expansion
             else
                 distsq(:) = fortran.sum(fortran.power(xpt - xpt(:, kopt), 2), 1);
-                %%MATLAB: distsq = sum((xpt - xpt(:, kopt)).^2)  % Implicit expansion
             end
 
             weight = ...
-                fortran.power(max(consts_obj.ONE, ...
-                                  distsq ...
-                                  ./ fortran.power(max(consts_obj.TENTH * delta, rho), 2)), ...
+                fortran.power(max(1.0, distsq ./ fortran.power(max(0.1 * delta, rho), 2)), ...
                               3); % Powell's code.
             % Other possible definitions of WEIGHT.
             % %weight = max(ONE, distsq / max(TENTH * delta, rho)**2)**3.5  ! This sometimes works better
@@ -125,11 +106,11 @@ classdef geometry_newuoa_mod
 
             % If the new F is not better than FVAL(KOPT), we set SCORE(KOPT) = -1 to avoid KNEW = KOPT.
             if ~ximproved
-                score(kopt) = -consts_obj.ONE;
+                score(kopt) = -1.0;
             end
 
             % SCORE(K) is NaN implies ABS(DEN(K)) is NaN, but we want ABS(DEN) to be big. So we exclude such K.
-            score(linalg_obj.trueloc(infnan_obj.is_nan_sp(score))) = -consts_obj.ONE;
+            score(linalg_obj.trueloc(isnan(score))) = -1.0;
 
             knew = 0;
             % The following IF works a bit better than `IF (ANY(SCORE > 0))` from Powell's BOBYQA/LINCOA code.
@@ -137,7 +118,6 @@ classdef geometry_newuoa_mod
                || ximproved && any(score > 0, 'all') % Powell's UOBYQA and NEWUOA code
                 % See (7.5) of the NEWUOA paper for the definition of KNEW in this case.
                 knew = fortran.maxloc(score, 'dim', 1);
-                %%MATLAB: [~, knew] = max(score);
             end
 
             % Powell's code does not include the following instructions. With Powell's code, if DEN consists of
@@ -149,11 +129,6 @@ classdef geometry_newuoa_mod
                 knew = fortran.maxloc(distsq, 'dim', 1);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(knew >= 0 && knew <= npt, "0 <= KNEW <= NPT", srname);
                 debug_obj.assert(knew ~= kopt || ximproved, ...
@@ -180,30 +155,19 @@ classdef geometry_newuoa_mod
             % D will be set to the step from X to the new point.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Outputs
-            % D(N)
 
-            % Local variables
             srname = "GEOSTEP";
             pqlag = NaN(size(xpt, 2), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
@@ -216,14 +180,10 @@ classdef geometry_newuoa_mod
                 debug_obj.assert(linalg_obj.issymmetric(bmat(:, npt + 1:npt + n)), ...
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
                 debug_obj.assert(delbar > 0, "DELBAR > 0", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             d = obj.biglag(idz, knew, bmat, delbar, xpt(:, kopt), xpt, zmat);
 
@@ -244,44 +204,35 @@ classdef geometry_newuoa_mod
             % BIGLAG should maximize |VLAG(KNEW)|. Upon this failure, it is reasonable to call BIGDEN. For the
             % same reason, we check whether BETA is NaN. Why not check ALPHA? Because BIGDEN cannot improve ALPHA.
             % Powell's code takes DDEN once it is calculated. We take it only if it renders a bigger denominator.
-            denrat = -consts_obj.ONE;
-            if fortran.power(vlag(knew), 2) > 0 && ~infnan_obj.is_nan_sp(beta)
-                denrat = abs(consts_obj.ONE + alpha * beta / fortran.power(vlag(knew), 2));
+            denrat = -1.0;
+            if fortran.power(vlag(knew), 2) > 0 && ~isnan(beta)
+                denrat = abs(1.0 + alpha * beta / fortran.power(vlag(knew), 2));
             end
             % If DENRAT is NaN at this point, then ALPHA is NaN, and there is no need to call BIGDEN.
             if denrat <= 0.8
                 dden = obj.bigden(idz, knew, kopt, bmat, d, xpt, zmat);
                 vlag = powalg_obj.calvlag_lfqint(kopt, bmat, dden, xpt, zmat, 'idz', idz);
                 beta = powalg_obj.calbeta(kopt, bmat, dden, xpt, zmat, 'idz', idz);
-                if abs(alpha * beta + fortran.power(vlag(knew), 2)) >= abs(denom) ...
-                   || infnan_obj.is_nan_sp(denom)
+                if abs(alpha * beta + fortran.power(vlag(knew), 2)) >= abs(denom) || isnan(denom)
                     d = dden;
                 end
             end
 
             % In case D is zero or contains Inf/NaN, replace it with a displacement from XPT(:, KNEW) to
             % XOPT. Powell's code does not have this.
-            if fortran.sum(abs(d), 'all') <= 0 ...
-               || ~infnan_obj.is_finite_sp(fortran.sum(abs(d), 'all'))
+            if fortran.sum(abs(d), 'all') <= 0 || ~isfinite(fortran.sum(abs(d), 'all'))
                 d = xpt(:, knew) - xpt(:, kopt);
                 scaling = delbar / linalg_obj.p_norm(d);
-                d = ...
-                    max(0.6 * scaling, min(consts_obj.HALF, scaling)) ...
-                    * d; % 0.6: ensure |D| > DELBAR/2
+                d = max(0.6 * scaling, min(0.5, scaling)) * d; % 0.6: ensure |D| > DELBAR/2
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 % In theory, ||D|| = DELBAR. Considering rounding errors, we check that DELBAR/2 < ||D|| < 2*DELBAR.
                 % It is crucial to ensure that the geometry step is nonzero.
-                debug_obj.assert(linalg_obj.p_norm(d) > consts_obj.HALF * delbar ...
-                                 && linalg_obj.p_norm(d) < consts_obj.TWO * delbar, ...
+                debug_obj.assert(linalg_obj.p_norm(d) > 0.5 * delbar ...
+                                 && linalg_obj.p_norm(d) < 2.0 * delbar, ...
                                  "DELBAR/2 < ||D|| < 2*DELBAR", srname);
             end
 
@@ -297,25 +248,15 @@ classdef geometry_newuoa_mod
             % where LFUNC is the KNEW-th Lagrange function. See Section 6 of the NEWUOA paper.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
             univar_obj = prima_mat.common.univar_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % X(N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Outputs
-            % D(N)
 
-            % Local variables
             srname = "BIGLAG";
             cf = NaN(5, 1);
             dold = NaN(size(x));
@@ -325,11 +266,9 @@ classdef geometry_newuoa_mod
             % LFUNC(X)
             w = NaN(size(x));
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
@@ -340,16 +279,12 @@ classdef geometry_newuoa_mod
                 debug_obj.assert(linalg_obj.issymmetric(bmat(:, npt + 1:npt + n)), ...
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
                 debug_obj.assert(delbar > 0, "DELBAR > 0", srname);
-                debug_obj.assert(numel(x) == n && all(infnan_obj.is_finite_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && all(isfinite(x), 'all'), ...
                                  "SIZE(X) == N, X is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % PQLAG contains the leading NPT elements of the KNEW-th column of H, and it provides the second
             % derivative parameters of LFUNC.
@@ -373,15 +308,15 @@ classdef geometry_newuoa_mod
             if sp * dhd < 0
                 scaling = -scaling;
             end
-            t = consts_obj.ZERO;
+            t = 0.0;
             if fortran.power(sp, 2) > 0.99 * dd * gg
-                t = consts_obj.ONE;
+                t = 1.0;
             end
-            tau = scaling * (abs(sp) + consts_obj.HALF * scaling * abs(dhd));
+            tau = scaling * (abs(sp) + 0.5 * scaling * abs(dhd));
             if gg * fortran.power(delbar, 2) < 1.0e-2 * fortran.power(tau, 2)
-                t = consts_obj.ONE;
+                t = 1.0;
             end
-            if infnan_obj.is_finite_sp(fortran.sum(abs(scaling * d), 'all'))
+            if isfinite(fortran.sum(abs(scaling * d), 'all'))
                 d = scaling * d;
                 gd = scaling * gd;
                 s = gc + t * gd;
@@ -390,7 +325,7 @@ classdef geometry_newuoa_mod
                 maxiter = 0; % Return immediately to avoid producing a D containing NaN/Inf.
             end
 
-            tol = min(0.1, max(fortran.power(consts_obj.EPS, consts_obj.QUART), 1.0e-4));
+            tol = min(0.1, max(fortran.power(eps, 0.25), 1.0e-4));
             for iter = 1:maxiter
                 % Begin the iteration by overwriting S with a vector that has the required length and direction,
                 % except that termination occurs if the given D and S are nearly parallel.
@@ -426,8 +361,8 @@ classdef geometry_newuoa_mod
 
                 % In precise arithmetic, INPROD(S, D) = 0 and ||S|| = ||D|| = DELBAR.
                 if abs(linalg_obj.inprod(d, s)) ...
-                   >= consts_obj.TENTH * linalg_obj.p_norm(d) * linalg_obj.p_norm(s) ...
-                   || linalg_obj.p_norm(s) >= consts_obj.TWO * delbar
+                   >= 0.1 * linalg_obj.p_norm(d) * linalg_obj.p_norm(s) ...
+                   || linalg_obj.p_norm(s) >= 2.0 * delbar
                     break
                 end
 
@@ -436,10 +371,10 @@ classdef geometry_newuoa_mod
 
                 % Seek the value of the angle that maximizes ||TAU||.
                 % First, calculate the coefficients of the objective function on the circle.
-                cf(1) = consts_obj.HALF * linalg_obj.inprod(s, w);
+                cf(1) = 0.5 * linalg_obj.inprod(s, w);
                 cf(2) = linalg_obj.inprod(d, gc);
                 cf(3) = linalg_obj.inprod(s, gc);
-                cf(4) = consts_obj.HALF * linalg_obj.inprod(d, gd) - cf(1);
+                cf(4) = 0.5 * linalg_obj.inprod(d, gd) - cf(1);
                 cf(5) = linalg_obj.inprod(s, gd);
                 % The 50 in the line below was chosen by Powell. It works the best in tests, MAGICALLY. Larger
                 % (e.g., 60, 100) or smaller (e.g., 20, 40) values will worsen the performance of NEWUOA. Why??
@@ -454,14 +389,14 @@ classdef geometry_newuoa_mod
                 d = cth * d + sth * s;
 
                 % Exit in case of Inf/NaN in D.
-                if ~infnan_obj.is_finite_sp(fortran.sum(abs(d), 'all'))
+                if ~isfinite(fortran.sum(abs(d), 'all'))
                     d(:) = dold;
                     break
                 end
 
                 % Test for convergence.
                 if abs(obj.circle_fun_biglag(angle, cf)) ...
-                   <= 1.1 * abs(obj.circle_fun_biglag(consts_obj.ZERO, cf))
+                   <= 1.1 * abs(obj.circle_fun_biglag(0.0, cf))
                     break
                 end
 
@@ -470,18 +405,13 @@ classdef geometry_newuoa_mod
                 s = gc + gd;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 % In theory, ||D|| = DELBAR. Considering rounding errors, we check that DELBAR/2 < ||D|| < 2*DELBAR.
                 % It is crucial to ensure that the geometry step is nonzero.
-                debug_obj.assert(linalg_obj.p_norm(d) > consts_obj.HALF * delbar ...
-                                 && linalg_obj.p_norm(d) < consts_obj.TWO * delbar, ...
+                debug_obj.assert(linalg_obj.p_norm(d) > 0.5 * delbar ...
+                                 && linalg_obj.p_norm(d) < 2.0 * delbar, ...
                                  "DELBAR/2 < ||D|| < 2*DELBAR", srname);
             end
 
@@ -504,24 +434,15 @@ classdef geometry_newuoa_mod
             % no difference mathematically, but the computed VLAG/BETA will change slightly due to rounding.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
             univar_obj = prima_mat.common.univar_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT+N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Outputs
-            % D(N)
 
-            % Local variable
             srname = "BIGDEN";
             den = NaN(9, 1);
             denex = NaN(9, 1);
@@ -533,11 +454,9 @@ classdef geometry_newuoa_mod
             vlag = NaN(size(xpt, 1) + size(xpt, 2), 1);
             w = NaN(size(xpt, 1) + size(xpt, 2), 5);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
@@ -549,16 +468,12 @@ classdef geometry_newuoa_mod
                                  "SIZE(BMAT)==[N, NPT+N]", srname);
                 debug_obj.assert(linalg_obj.issymmetric(bmat(:, npt + 1:npt + n)), ...
                                  "BMAT(:, NPT+1:NPT+N) is symmetric", srname);
-                debug_obj.assert(numel(d0) == n && all(infnan_obj.is_finite_sp(d0), 'all'), ...
+                debug_obj.assert(numel(d0) == n && all(isfinite(d0), 'all'), ...
                                  "SIZE(D0) == N, D0 is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             x = xpt(:, kopt); % For simplicity, we use X to denote XOPT.
 
@@ -583,14 +498,13 @@ classdef geometry_newuoa_mod
                 % `.NOT. (A <= B)` differs from `A > B`.  The former holds iff A > B or {A, B} contains NaN.
                 dtest = fortran.power(ds, 2) / ss;
                 xptemp = xpt - x;
-                %%MATLAB: xptemp = xpt - x  % x should be a column! Implicit expansion
                 %----------------------------------------------------------------%
                 %---------!dstemp = matprod(d, xpt) - inprod(x, d) !-------------%
                 dstemp(:) = linalg_obj.matprod12(d, xptemp);
                 %----------------------------------------------------------------%
                 sstemp(:) = fortran.sum(fortran.power(xptemp, 2), 1);
 
-                dstemp(kopt) = consts_obj.TWO * ds + consts_obj.ONE;
+                dstemp(kopt) = 2.0 * ds + 1.0;
                 sstemp(kopt) = ss;
                 k = fortran.minloc(fortran.power(dstemp, 2) ./ sstemp, 'dim', 1);
                 % K can be 0 due to NaN. In that case, set K = KNEW. Otherwise, memory errors will occur.
@@ -604,9 +518,9 @@ classdef geometry_newuoa_mod
                 end
             end
 
-            densav = consts_obj.ZERO;
+            densav = 0.0;
 
-            tol = min(0.1, max(fortran.power(consts_obj.EPS, consts_obj.QUART), 1.0e-4));
+            tol = min(0.1, max(fortran.power(eps, 0.25), 1.0e-4));
             for iter = 1:n
                 % Begin the iteration by overwriting S with a vector that has the required length and direction.
                 % TOL is the tolerance for telling whether S and D are nearly parallel. In Powell's code, the
@@ -640,8 +554,8 @@ classdef geometry_newuoa_mod
                 s = s ./ linalg_obj.p_norm(s) * linalg_obj.p_norm(d);
                 % In precise arithmetic, INPROD(S, D) = 0 and ||S|| = ||D|| = DELBAR = ||D0||.
                 if abs(linalg_obj.inprod(d, s)) ...
-                   >= consts_obj.TENTH * linalg_obj.p_norm(d) * linalg_obj.p_norm(s) ...
-                   || linalg_obj.p_norm(s) >= consts_obj.TWO * delbar
+                   >= 0.1 * linalg_obj.p_norm(d) * linalg_obj.p_norm(s) ...
+                   || linalg_obj.p_norm(s) >= 2.0 * delbar
                     break
                 end
 
@@ -649,29 +563,27 @@ classdef geometry_newuoa_mod
                 xd = linalg_obj.inprod(x, d);
                 xs = linalg_obj.inprod(x, s);
                 dd = linalg_obj.inprod(d, d);
-                tempa = consts_obj.HALF * xd * xd;
-                tempb = consts_obj.HALF * xs * xs;
-                den(1) = dd * (xsq + consts_obj.HALF * dd) + tempa + tempb;
-                den(2) = consts_obj.TWO * xd * dd;
-                den(3) = consts_obj.TWO * xs * dd;
+                tempa = 0.5 * xd * xd;
+                tempb = 0.5 * xs * xs;
+                den(1) = dd * (xsq + 0.5 * dd) + tempa + tempb;
+                den(2) = 2.0 * xd * dd;
+                den(3) = 2.0 * xs * dd;
                 den(4) = tempa - tempb;
                 den(5) = xd * xs;
-                den(6:9) = consts_obj.ZERO;
+                den(6:9) = 0.0;
 
                 % Put the coefficients of WCHECK in W.
                 for k = 1:npt
                     tempa = linalg_obj.inprod(xpt(:, k), d);
                     tempb = linalg_obj.inprod(xpt(:, k), s);
                     tempc = linalg_obj.inprod(xpt(:, k), x);
-                    w(k, 1) = ...
-                        consts_obj.QUART * (fortran.power(tempa, 2) + fortran.power(tempb, 2));
+                    w(k, 1) = 0.25 * (fortran.power(tempa, 2) + fortran.power(tempb, 2));
                     w(k, 2) = tempa * tempc;
                     w(k, 3) = tempb * tempc;
-                    w(k, 4) = ...
-                        consts_obj.QUART * (fortran.power(tempa, 2) - fortran.power(tempb, 2));
-                    w(k, 5) = consts_obj.HALF * tempa * tempb;
+                    w(k, 4) = 0.25 * (fortran.power(tempa, 2) - fortran.power(tempb, 2));
+                    w(k, 5) = 0.5 * tempa * tempb;
                 end
-                w(npt + 1:npt + n, 1:5) = consts_obj.ZERO;
+                w(npt + 1:npt + n, 1:5) = 0.0;
                 w(npt + 1:npt + n, 2) = d;
                 w(npt + 1:npt + n, 3) = s;
 
@@ -691,43 +603,43 @@ classdef geometry_newuoa_mod
 
                 % Include in DEN the part of BETA that depends on THETA.
                 for k = 1:npt + n
-                    par(1:5) = consts_obj.HALF * prod_custom(k, 1:5).' .* w(k, 1:5).';
+                    par(1:5) = 0.5 * prod_custom(k, 1:5).' .* w(k, 1:5).';
                     den(1) = den(1) - par(1) - fortran.sum(par(1:5), 'all');
                     tempa = prod_custom(k, 1) * w(k, 2) + prod_custom(k, 2) * w(k, 1);
                     tempb = prod_custom(k, 2) * w(k, 4) + prod_custom(k, 4) * w(k, 2);
                     tempc = prod_custom(k, 3) * w(k, 5) + prod_custom(k, 5) * w(k, 3);
-                    den(2) = den(2) - tempa - consts_obj.HALF * (tempb + tempc);
-                    den(6) = den(6) - consts_obj.HALF * (tempb - tempc);
+                    den(2) = den(2) - tempa - 0.5 * (tempb + tempc);
+                    den(6) = den(6) - 0.5 * (tempb - tempc);
                     tempa = prod_custom(k, 1) * w(k, 3) + prod_custom(k, 3) * w(k, 1);
                     tempb = prod_custom(k, 2) * w(k, 5) + prod_custom(k, 5) * w(k, 2);
                     tempc = prod_custom(k, 3) * w(k, 4) + prod_custom(k, 4) * w(k, 3);
-                    den(3) = den(3) - tempa - consts_obj.HALF * (tempb - tempc);
-                    den(7) = den(7) - consts_obj.HALF * (tempb + tempc);
+                    den(3) = den(3) - tempa - 0.5 * (tempb - tempc);
+                    den(7) = den(7) - 0.5 * (tempb + tempc);
                     tempa = prod_custom(k, 1) * w(k, 4) + prod_custom(k, 4) * w(k, 1);
                     den(4) = den(4) - tempa - par(2) + par(3);
                     tempa = prod_custom(k, 1) * w(k, 5) + prod_custom(k, 5) * w(k, 1);
                     tempb = prod_custom(k, 2) * w(k, 3) + prod_custom(k, 3) * w(k, 2);
-                    den(5) = den(5) - tempa - consts_obj.HALF * tempb;
+                    den(5) = den(5) - tempa - 0.5 * tempb;
                     den(8) = den(8) - par(4) + par(5);
                     tempa = prod_custom(k, 4) * w(k, 5) + prod_custom(k, 5) * w(k, 4);
-                    den(9) = den(9) - consts_obj.HALF * tempa;
+                    den(9) = den(9) - 0.5 * tempa;
                 end
 
-                par(1:5) = consts_obj.HALF * fortran.power(prod_custom(knew, 1:5).', 2);
+                par(1:5) = 0.5 * fortran.power(prod_custom(knew, 1:5).', 2);
                 denex(1) = alpha * den(1) + par(1) + fortran.sum(par(1:5), 'all');
-                tempa = consts_obj.TWO * prod_custom(knew, 1) * prod_custom(knew, 2);
+                tempa = 2.0 * prod_custom(knew, 1) * prod_custom(knew, 2);
                 tempb = prod_custom(knew, 2) * prod_custom(knew, 4);
                 tempc = prod_custom(knew, 3) * prod_custom(knew, 5);
                 denex(2) = alpha * den(2) + tempa + tempb + tempc;
                 denex(6) = alpha * den(6) + tempb - tempc;
-                tempa = consts_obj.TWO * prod_custom(knew, 1) * prod_custom(knew, 3);
+                tempa = 2.0 * prod_custom(knew, 1) * prod_custom(knew, 3);
                 tempb = prod_custom(knew, 2) * prod_custom(knew, 5);
                 tempc = prod_custom(knew, 3) * prod_custom(knew, 4);
                 denex(3) = alpha * den(3) + tempa + tempb - tempc;
                 denex(7) = alpha * den(7) + tempb + tempc;
-                tempa = consts_obj.TWO * prod_custom(knew, 1) * prod_custom(knew, 4);
+                tempa = 2.0 * prod_custom(knew, 1) * prod_custom(knew, 4);
                 denex(4) = alpha * den(4) + tempa + par(2) - par(3);
-                tempa = consts_obj.TWO * prod_custom(knew, 1) * prod_custom(knew, 5);
+                tempa = 2.0 * prod_custom(knew, 1) * prod_custom(knew, 5);
                 denex(5) = alpha * den(5) + tempa + prod_custom(knew, 2) * prod_custom(knew, 3);
                 denex(8) = alpha * den(8) + par(4) - par(5);
                 denex(9) = alpha * den(9) + prod_custom(knew, 4) * prod_custom(knew, 5);
@@ -742,14 +654,14 @@ classdef geometry_newuoa_mod
                 d = fortran.cos(angle) * d + fortran.sin(angle) * s;
 
                 % Exit in case of Inf/NaN in D.
-                if ~infnan_obj.is_finite_sp(fortran.sum(abs(d), 'all'))
+                if ~isfinite(fortran.sum(abs(d), 'all'))
                     d = dold;
                     break
                 end
 
                 % Test for convergence.
                 if iter > 1
-                    densav = max(densav, obj.circle_fun_bigden(consts_obj.ZERO, denex));
+                    densav = max(densav, obj.circle_fun_bigden(0.0, denex));
                 end
                 denmax = obj.circle_fun_bigden(angle, denex);
                 if abs(denmax) <= 1.1 * abs(densav)
@@ -759,8 +671,8 @@ classdef geometry_newuoa_mod
 
                 % Set S to HALF the gradient of the denominator with respect to D. First, calculate the new VLAG.
                 par(:) = ...
-                    [consts_obj.ONE, fortran.cos(angle), fortran.sin(angle), ...
-                     fortran.cos(2.0 * angle), fortran.sin(2.0 * angle)];
+                    [1.0, fortran.cos(angle), fortran.sin(angle), fortran.cos(2.0 * angle), ...
+                     fortran.sin(2.0 * angle)];
                 vlag(:) = linalg_obj.matprod21(prod_custom, par);
                 tau = vlag(knew);
                 y = x + d;
@@ -771,18 +683,13 @@ classdef geometry_newuoa_mod
                 s = s + linalg_obj.matprod21(xpt, v);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 % In theory, ||D|| = DELBAR. Considering rounding errors, we check that DELBAR/2 < ||D|| < 2*DELBAR.
                 % It is crucial to ensure that the geometry step is nonzero.
-                debug_obj.assert(linalg_obj.p_norm(d) > consts_obj.HALF * delbar ...
-                                 && linalg_obj.p_norm(d) < consts_obj.TWO * delbar, ...
+                debug_obj.assert(linalg_obj.p_norm(d) > 0.5 * delbar ...
+                                 && linalg_obj.p_norm(d) < 2.0 * delbar, ...
                                  "DELBAR/2 < ||D|| < 2*DELBAR", srname);
             end
 
@@ -795,29 +702,17 @@ classdef geometry_newuoa_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "CIRCLE_FUN_BIGLAG";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(args) == 5, "SIZE(ARGS) == 5", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             cth = fortran.cos(theta);
             sth = fortran.sin(theta);
             f = args(1) + (args(2) + args(4) * cth) * cth + (args(3) + args(5) * cth) * sth;
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -830,31 +725,19 @@ classdef geometry_newuoa_mod
             linalg_obj = prima_mat.common.linalg_mod();
 
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "CIRCLE_FUN_BIGDEN";
             par = NaN(size(args));
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(args) == 9, "SIZE(ARGS) == 9", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            par(1) = consts_obj.ONE;
+            par(1) = 1.0;
             par(2:2:8) = fortran.cos(theta * [1.0, 2.0, 3.0, 4.0].');
             par(3:2:9) = fortran.sin(theta * [1.0, 2.0, 3.0, 4.0].');
             f = linalg_obj.inprod(args, par);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 

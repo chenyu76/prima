@@ -44,13 +44,11 @@ classdef cobylb_mod
             % arguments in subroutine COBYLA.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             checkexit_obj = prima_mat.common.checkexit_mod();
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             message_obj = prima_mat.common.message_mod();
@@ -65,23 +63,10 @@ classdef cobylb_mod
             update_cobyla_obj = prima_mat.cobyla.update_cobyla_mod();
 
 
-            % Inputs
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % AMAT(N, M_LCON)
-            % BVEC(M_LCON)
 
-            % In-outputs
             % On entry, [X, F, CONSTR] = [X0, F(X0), CONSTR(X0)]
-            % CONSTR(M)
-            % X(N)
 
-            % Outputs
-            % CHIST(MAXCHIST)
-            % CONHIST(M, MAXCONHIST)
-            % FHIST(MAXFHIST)
-            % XHIST(N, MAXXHIST)
 
-            % Local variables
             solver = "COBYLA";
             srname = "COBYLB";
             evaluated = false(numel(x) + 1, 1);
@@ -115,9 +100,8 @@ classdef cobylb_mod
             % 2. There is no need to revise ACTREM and PREREM when CPEN = 0 and F = FVAL(N+1) as in lines
             % 312--314 of Powell's cobylb.f code. Powell's code revises ACTREM to CVAL(N + 1) - CSTRV and PREREM
             % to PREREC in this case, which is crucial for feasibility problems.
-            cpenmin = consts_obj.EPS;
+            cpenmin = eps;
 
-            % Sizes
             m_lcon = numel(bvec);
             m = numel(constr);
             n = numel(x);
@@ -127,14 +111,13 @@ classdef cobylb_mod
             maxchist = numel(chist);
             maxhist = max([maxxhist, maxfhist, maxconhist, maxchist]);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", srname);
                 debug_obj.assert(m >= m_lcon && m_lcon >= 0, "M >= M_LCON >= 0", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
                 debug_obj.assert(maxfun >= n + 2, "MAXFUN >= N + 2", srname);
                 debug_obj.assert(rhobeg >= rhoend && rhoend > 0, "RHOBEG >= RHOEND > 0", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(x), 'all'), "X is finite", srname);
+                debug_obj.assert(all(isfinite(x), 'all'), "X is finite", srname);
                 debug_obj.assert(eta1 >= 0 && eta1 <= eta2 && eta2 < 1, "0 <= ETA1 <= ETA2 < 1", ...
                                  srname);
                 debug_obj.assert(gamma1 > 0 && gamma1 < 1 && gamma2 > 1, ...
@@ -158,10 +141,6 @@ classdef cobylb_mod
                 debug_obj.assert(maxchist * (maxchist - maxhist) == 0, ...
                                  "SIZE(CHIST) == 0 or MAXHIST", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Initialize SIM, SIMI, FVAL, CONMAT, and CVAL, together with the history, NF, and EVALUATED.
             % After the initialization, SIM(:, N+1) holds the vertex of the initial simplex with the smallest
@@ -213,35 +192,29 @@ classdef cobylb_mod
                 % Print a return message according to IPRINT.
                 message_obj.retmsg(solver, info, iprint, nf, f, x, 'cstrv', cstrv, ...
                                    'constr', constr);
-                % Postconditions
                 if consts_obj.DEBUGGING
                     debug_obj.assert(nf <= maxfun, "NF <= MAXFUN", srname);
-                    debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                    debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                      "SIZE(X) == N, X does not contain NaN", srname);
-                    debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                     "F is not NaN/+Inf", srname);
+                    debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                      "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                          'all'), "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                     "XHIST does not contain NaN", srname);
                     % The last calculated X can be Inf (finite + finite can be Inf numerically).
                     debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                          | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                          'all'), "FHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                          | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                     "FHIST does not contain NaN/+Inf", srname);
                     debug_obj.assert(size(conhist, 1) == m && size(conhist, 2) == maxconhist, ...
                                      "SIZE(CONHIST) == [M, MAXCONHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(conhist(:, ...
-                                                                       1:min(nf, maxconhist))) ...
-                                          | infnan_obj.is_posinf_sp(conhist(:, ...
-                                                                            1:min(nf, ...
-                                                                                  maxconhist))), ...
-                                          'all'), "CONHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(conhist(:, 1:min(nf, maxconhist))) ...
+                                          | conhist(:, 1:min(nf, maxconhist)) == Inf, 'all'), ...
+                                     "CONHIST does not contain NaN/+Inf", srname);
                     debug_obj.assert(numel(chist) == maxchist, "SIZE(CHIST) == MAXCHIST", srname);
                     debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0 ...
-                                          | infnan_obj.is_nan_sp(chist(1:min(nf, maxchist))) ...
-                                          | infnan_obj.is_posinf_sp(chist(1:min(nf, maxchist))), ...
-                                          'all'), ...
+                                          | isnan(chist(1:min(nf, maxchist))) ...
+                                          | chist(1:min(nf, maxchist)) == Inf, 'all'), ...
                                      "CHIST does not contain negative values or NaN/+Inf", srname);
                     nhist = min([nf, maxfhist, maxchist]);
                     debug_obj.assert(~any(selectx_obj.isbetter10(fhist(1:nhist), chist(1:nhist), ...
@@ -265,7 +238,7 @@ classdef cobylb_mod
             cpen = ...
                 max(cpenmin, min(1000.0, obj.fcratio(conmat, fval))); % Powell's code: CPEN = ZERO
             shortd = false;
-            ratio = -consts_obj.ONE;
+            ratio = -1.0;
             jdrop_tr = 0;
 
             % If DELTA <= GAMMA3*RHO after an update, we set DELTA to RHO. GAMMA3 must be less than GAMMA2. The
@@ -275,7 +248,7 @@ classdef cobylb_mod
             % T. M. Ragonneau's thesis: "Model-Based Derivative-Free Optimization Methods and Software".
             % According to test on 20230613, for COBYLA, this Powellful updating scheme of DELTA works slightly
             % better than setting directly DELTA = MAX(NEW_DELTA, RHO).
-            gamma3 = max(consts_obj.ONE, min(0.75 * gamma2, 1.5));
+            gamma3 = max(1.0, min(0.75 * gamma2, 1.5));
 
             % MAXTR is the maximal number of trust-region iterations. Here, we set it to HUGE(MAXTR) - 1 so that
             % the algorithm will not terminate due to MAXTR. However, this may not be allowed in other languages
@@ -286,7 +259,7 @@ classdef cobylb_mod
             % loop. See
             % https://fortran-lang.discourse.group/t/loop-variable-reaching-integer-huge-causes-infinite-loop
             % https://fortran-lang.discourse.group/t/loops-dont-behave-like-they-should
-            maxtr = intmax('int32') - 1; %%MATLAB: maxtr = 10 * maxfun;
+            maxtr = intmax('int32') - 1;
             info = infos_obj.MAXTR_REACHED;
 
             % Begin the iterative procedure.
@@ -333,7 +306,6 @@ classdef cobylb_mod
                 A(:, m_lcon + 1:m) = ...
                     linalg_obj.matprod22(conmat(m_lcon + 1:m, 1:n) ...
                                          - conmat(m_lcon + 1:m, n + 1), simi).';
-                %%MATLAB: A(:, m_lcon+1:m) = simi'*(conmat(m_lcon+1:m, 1:n) - conmat(m_lcon+1:m, n+1))' % Implicit expansion for subtraction
 
                 % Calculate the trust-region trial step D. Note that D does NOT depend on CPEN.
                 d(:) = trustregion_cobyla_obj.trstlp(A, -conmat(:, n + 1), delta, g);
@@ -344,9 +316,7 @@ classdef cobylb_mod
                 % TENTH seems to work better than HALF or QUART, especially for linearly constrained problems.
                 % Note that LINCOA has a slightly more sophisticated way of defining SHORTD, taking into account
                 % whether D causes a change to the active set. Should we try the same here?
-                shortd = ...
-                    dnorm ...
-                    <= consts_obj.TENTH * rho; % `<=` works better than `<` in case of underflow.
+                shortd = dnorm <= 0.1 * rho; % `<=` works better than `<` in case of underflow.
 
                 % Predict the change to F (PREREF) and to the constraint violation (PREREC) due to D.
                 % We have the following in precise arithmetic. They may fail to hold due to rounding errors.
@@ -358,20 +328,18 @@ classdef cobylb_mod
                 preref = -linalg_obj.inprod(d, g); % Can be negative.
                 prerec = ...
                     cval(n + 1) ...
-                    - linalg_obj.maximum1([consts_obj.ZERO
-                                           conmat(:, n + 1) + linalg_obj.matprod12(d, A)]);
+                    - linalg_obj.maximum1([0.0; conmat(:, n + 1) + linalg_obj.matprod12(d, A)]);
 
                 % Evaluate PREREM, which is the predicted reduction in the merit function.
                 % In theory, PREREM >= 0 and it is 0 iff CPEN = 0 = PREREF. This may not be true numerically.
                 prerem = preref + cpen * prerec;
                 trfail = ...
-                    ~(prerem ...
-                      > 1.0e-6 * min(cpen, consts_obj.ONE) * rho); % PREREM is tiny/negative or NaN.
+                    ~(prerem > 1.0e-6 * min(cpen, 1.0) * rho); % PREREM is tiny/negative or NaN.
 
                 if shortd || trfail
                     % Reduce DELTA if D is short or D fails to render PREREM > 0. The latter can happen due to
                     % rounding errors. This seems important for performance.
-                    delta = consts_obj.TENTH * delta;
+                    delta = 0.1 * delta;
                     if delta <= gamma3 * rho
                         delta = rho; % Set DELTA to RHO when it is close to or below.
                     end
@@ -386,7 +354,6 @@ classdef cobylb_mod
                         arrayfun(@(j) fortran.sum(fortran.power(x - (sim(:, n + 1) + sim(:, j)), ...
                                                                 2), 'all'), ...
                                  (1:n)'); % Implied do-loop
-                    %%MATLAB: distsq(1:n) = sum((x - (sim(:,1:n) + sim(:, n+1)))**2, 1)  % Implicit expansion
                     j = fortran.minloc(distsq, 'dim', 1);
                     if distsq(j) <= fortran.power(1.0e-4 * rhoend, 2)
                         f = fval(j);
@@ -402,7 +369,7 @@ classdef cobylb_mod
                                                     constr(m_lcon + 1:m)); % Nonlinear constraints
                         % Note that EVALUATE moderates the nonlinear constraint values. Thus we also moderate the
                         % linear constraint values here to make CSTRV consistent.
-                        cstrv = linalg_obj.maximum([consts_obj.ZERO; constr]);
+                        cstrv = linalg_obj.maximum([0.0; constr]);
                         nf = nf + 1;
                         % Save X, F, CONSTR, CSTRV into the history.
                         [xhist, fhist, chist, conhist] = ...
@@ -586,7 +553,7 @@ classdef cobylb_mod
                         fortran.maxloc(fortran.sum(fortran.power(sim(:, 1:n), 2), 1), 'dim', 1);
 
                     % Calculate the geometry step D.
-                    delbar = consts_obj.HALF * delta;
+                    delbar = 0.5 * delta;
                     d(:) = ...
                         geometry_cobyla_obj.geostep(jdrop_geo, amat, bvec, conmat, cpen, cval, ...
                                                     delbar, fval, simi);
@@ -605,7 +572,6 @@ classdef cobylb_mod
                         arrayfun(@(j) fortran.sum(fortran.power(x - (sim(:, n + 1) + sim(:, j)), ...
                                                                 2), 'all'), ...
                                  (1:n)'); % Implied do-loop
-                    %%MATLAB: distsq(1:n) = sum((x - (sim(:,1:n) + sim(:, n+1)))**2, 1)  % Implicit expansion
                     j = fortran.minloc(distsq, 'dim', 1);
                     if distsq(j) <= fortran.power(1.0e-4 * rhoend, 2)
                         f = fval(j);
@@ -621,7 +587,7 @@ classdef cobylb_mod
                                                     constr(m_lcon + 1:m)); % Nonlinear constraints
                         % Note that EVALUATE moderates the nonlinear constraint values. Thus we also moderate the
                         % linear constraint values here to make CSTRV consistent.
-                        cstrv = linalg_obj.maximum([consts_obj.ZERO; constr]);
+                        cstrv = linalg_obj.maximum([0.0; constr]);
                         nf = nf + 1;
                         % Save X, F, CONSTR, CSTRV into the history.
                         [xhist, fhist, chist, conhist] = ...
@@ -663,7 +629,7 @@ classdef cobylb_mod
                         info = infos_obj.SMALL_TR_RADIUS;
                         break
                     end
-                    delta = max(consts_obj.HALF * rho, redrho_obj.redrho(rho, rhoend));
+                    delta = max(0.5 * rho, redrho_obj.redrho(rho, rhoend));
                     rho = redrho_obj.redrho(rho, rhoend);
                     % The second (out of two) update of CPEN, where CPEN decreases or remains the same.
                     % Powell's code: CPEN = MIN(CPEN, FCRATIO(FVAL, CONMAT)), which may set CPEN to 0.
@@ -708,7 +674,7 @@ classdef cobylb_mod
                                             constr(m_lcon + 1:m)); % Nonlinear constraints
                 % Note that EVALUATE moderates the nonlinear constraint values. Thus we also moderate the linear
                 % constraint values here to make CSTRV consistent.
-                cstrv = linalg_obj.maximum([consts_obj.ZERO; constr]);
+                cstrv = linalg_obj.maximum([0.0; constr]);
                 nf = nf + 1;
                 % Save X, F, CONSTR, CSTRV into the history.
                 [xhist, fhist, chist, conhist] = ...
@@ -738,37 +704,30 @@ classdef cobylb_mod
 
             % Print a return message according to IPRINT.
             message_obj.retmsg(solver, info, iprint, nf, f, x, 'cstrv', cstrv, 'constr', constr);
-            %====================%
-            %  Calculation ends  %
-            %====================%
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf <= maxfun, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
-                debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                 "F is not NaN/+Inf", srname);
+                debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                 debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                  "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
                 debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                      | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 debug_obj.assert(size(conhist, 1) == m && size(conhist, 2) == maxconhist, ...
                                  "SIZE(CONHIST) == [M, MAXCONHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(conhist(:, 1:min(nf, maxconhist))) ...
-                                      | infnan_obj.is_posinf_sp(conhist(:, ...
-                                                                        1:min(nf, maxconhist))), ...
-                                      'all'), "CONHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(conhist(:, 1:min(nf, maxconhist))) ...
+                                      | conhist(:, 1:min(nf, maxconhist)) == Inf, 'all'), ...
+                                 "CONHIST does not contain NaN/+Inf", srname);
                 debug_obj.assert(numel(chist) == maxchist, "SIZE(CHIST) == MAXCHIST", srname);
                 debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0 ...
-                                      | infnan_obj.is_nan_sp(chist(1:min(nf, maxchist))) ...
-                                      | infnan_obj.is_posinf_sp(chist(1:min(nf, maxchist))), ...
-                                      'all'), ...
+                                      | isnan(chist(1:min(nf, maxchist))) ...
+                                      | chist(1:min(nf, maxchist)) == Inf, 'all'), ...
                                  "CHIST does not contain negative values or NaN/+Inf", srname);
                 nhist = min([nf, maxfhist, maxchist]);
                 debug_obj.assert(~any(selectx_obj.isbetter10(fhist(1:nhist), chist(1:nhist), f, ...
@@ -787,10 +746,8 @@ classdef cobylb_mod
             % See the discussions around equation (9) of the COBYLA paper.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
@@ -799,25 +756,20 @@ classdef cobylb_mod
             update_cobyla_obj = prima_mat.cobyla.update_cobyla_mod();
 
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "getcpen";
             A = NaN(size(sim_in, 1), size(conmat_in, 1));
             conmat = NaN(size(conmat_in, 1), size(conmat_in, 2));
             d = NaN(size(sim_in, 1), 1);
             g = NaN(size(sim_in, 1), 1);
             sim = NaN(size(sim_in, 1), size(sim_in, 2));
-            itol = consts_obj.ONE;
+            itol = 1.0;
 
-            % Sizes
             m_lcon = numel(bvec);
             m = size(conmat, 1);
             n = size(sim, 1);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(m >= 0, "M >= 0", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
@@ -826,36 +778,27 @@ classdef cobylb_mod
                 debug_obj.assert(cpen_in > 0, "CPEN > 0", srname);
                 debug_obj.assert(size(conmat_in, 1) == m && size(conmat_in, 2) == n + 1, ...
                                  "SIZE(CONMAT) = [M, N+1]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(conmat_in) ...
-                                      | infnan_obj.is_posinf_sp(conmat_in), 'all'), ...
+                debug_obj.assert(~any(isnan(conmat_in) | conmat_in == Inf, 'all'), ...
                                  "CONMAT does not contain NaN/+Inf", srname);
                 debug_obj.assert(numel(cval_in) == n + 1 ...
-                                 && ~any(cval_in < 0 | infnan_obj.is_nan_sp(cval_in) ...
-                                         | infnan_obj.is_posinf_sp(cval_in), 'all'), ...
+                                 && ~any(cval_in < 0 | isnan(cval_in) | cval_in == Inf, 'all'), ...
                                  "SIZE(CVAL) == N+1 and CVAL does not contain negative values or NaN/+Inf", ...
                                  srname);
                 debug_obj.assert(numel(fval_in) == n + 1 ...
-                                 && ~any(infnan_obj.is_nan_sp(fval_in) ...
-                                         | infnan_obj.is_posinf_sp(fval_in), 'all'), ...
+                                 && ~any(isnan(fval_in) | fval_in == Inf, 'all'), ...
                                  "SIZE(FVAL) == N+1 and FVAL does not contain NaN/+Inf", srname);
                 debug_obj.assert(size(sim_in, 1) == n && size(sim_in, 2) == n + 1, ...
                                  "SIZE(SIM) == [N, N+1]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(sim_in), 'all'), "SIM is finite", ...
-                                 srname);
+                debug_obj.assert(all(isfinite(sim_in), 'all'), "SIM is finite", srname);
                 debug_obj.assert(all(fortran.sum(abs(sim_in(:, 1:n)), 1).' > 0, 'all'), ...
                                  "SIM(:, 1:N) has no zero column", srname);
                 debug_obj.assert(size(simi_in, 1) == n && size(simi_in, 2) == n, ...
                                  "SIZE(SIMI) == [N, N]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(simi_in), 'all'), "SIMI is finite", ...
-                                 srname);
+                debug_obj.assert(all(isfinite(simi_in), 'all'), "SIMI is finite", srname);
                 debug_obj.assert(linalg_obj.isinv(sim_in(:, 1:n), simi_in, 'tol', itol), ...
                                  "SIMI = SIM(:, 1:N)^{-1}", srname);
                 debug_obj.assert(delta >= rho && rho > 0, "DELTA >= RHO > 0", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Copy the inputs.
             conmat = conmat_in;
@@ -867,8 +810,8 @@ classdef cobylb_mod
 
             % Initialize INFO, PREREF, and PREREC, which are needed in the postconditions.
             info = infos_obj.INFO_DFT;
-            preref = consts_obj.ZERO;
-            prerec = consts_obj.ZERO;
+            preref = 0.0;
+            prerec = 0.0;
 
             % Increase CPEN if necessary to ensure PREREM > 0. Branch back for the next loop if this change
             % alters the optimal vertex of the current simplex. Note the following.
@@ -896,7 +839,6 @@ classdef cobylb_mod
                 A(:, m_lcon + 1:m) = ...
                     linalg_obj.matprod22(conmat(m_lcon + 1:m, 1:n) ...
                                          - conmat(m_lcon + 1:m, n + 1), simi).';
-                %%MATLAB: A(:, m_lcon+1:m) = simi'*(conmat(m_lcon+1:m, 1:n) - conmat(m_lcon+1:m, n+1))' % Implicit expansion for subtraction
 
                 % Calculate the trust-region trial step D. Note that D does NOT depend on CPEN.
                 d(:) = trustregion_cobyla_obj.trstlp(A, -conmat(:, n + 1), delta, g);
@@ -905,8 +847,7 @@ classdef cobylb_mod
                 preref = -linalg_obj.inprod(d, g); % Can be negative.
                 prerec = ...
                     cval(n + 1) ...
-                    - linalg_obj.maximum1([consts_obj.ZERO
-                                           conmat(:, n + 1) + linalg_obj.matprod12(d, A)]);
+                    - linalg_obj.maximum1([0.0; conmat(:, n + 1) + linalg_obj.matprod12(d, A)]);
 
                 if ~(prerec > 0 && preref < 0) % PREREC <= 0 or PREREF >= 0 or either is NaN.
                     break
@@ -916,26 +857,20 @@ classdef cobylb_mod
                 % only if it is currently less than 1.5*BARMU, a very "Powellful" scheme. In our implementation,
                 % however, we set CPEN directly to the maximum between its current value and 2*BARMU while
                 % handling possible overflow. This simplifies the scheme without worsening the performance.
-                cpen = max(cpen, min(-consts_obj.TWO * (preref / prerec), consts_obj.REALMAX));
+                cpen = max(cpen, min(-2.0 * (preref / prerec), realmax));
 
                 if update_cobyla_obj.findpole(cpen, cval, fval) == n + 1
                     break
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(cpen >= cpen_in && cpen > 0 && cpen <= consts_obj.REALMAX, ...
+                debug_obj.assert(cpen >= cpen_in && cpen > 0 && cpen <= realmax, ...
                                  "CPEN >= CPEN_IN, CPEN > 0, and CPEN <= REALMAX", srname);
                 debug_obj.assert(preref + cpen * prerec > 0 ...
                                  || info == infos_obj.DAMAGING_ROUNDING ...
                                  || ~(prerec >= 0 && max(prerec, preref) > 0) ...
-                                 || ~infnan_obj.is_finite_sp(preref) ...
-                                 || cpen >= consts_obj.REALMAX, ...
+                                 || ~isfinite(preref) || cpen >= realmax, ...
                                  "PREREF + CPEN*PREREC > 0 unless the rounding is damaging", ...
                                  srname);
             end
@@ -950,33 +885,20 @@ classdef cobylb_mod
 
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % CONMAT(M, N+1)
-            % FVAL(N+1)
 
-            % Outputs
 
-            % Local variables
             srname = "FCRATIO";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(fval) >= 1, "SIZE(FVAL) >= 1", srname);
                 debug_obj.assert(size(conmat, 2) == numel(fval), ...
                                  "SIZE(CONMAT, 2) == SIZE(FVAL)", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(conmat) ...
-                                      | infnan_obj.is_posinf_sp(conmat), 'all'), ...
+                debug_obj.assert(~any(isnan(conmat) | conmat == Inf, 'all'), ...
                                  "CONMAT does not contain NaN/+Inf", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fval) ...
-                                      | infnan_obj.is_posinf_sp(fval), 'all'), ...
+                debug_obj.assert(~any(isnan(fval) | fval == Inf, 'all'), ...
                                  "FVAL does not contain NaN/+Inf", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % N.B.: In the original version of COBYLA, Powell proposed the ratio for constraints in the form of
             % CONSTR(X) >= 0, but the constraints we consider here are CONSTR(X) <= 0. Hence we need to change
@@ -985,22 +907,17 @@ classdef cobylb_mod
             cmax = max(-conmat, [], 2);
             fmin = min(fval);
             fmax = max(fval);
-            r = consts_obj.ZERO;
-            if any(cmin < consts_obj.HALF * cmax, 'all') && fmin < fmax
+            r = 0.0;
+            if any(cmin < 0.5 * cmax, 'all') && fmin < fmax
                 denom = ...
-                    min(fortran.merge('tsource', max(cmax, consts_obj.ZERO) - cmin, ...
-                                      'fsource', realmax, 'mask', cmin < consts_obj.HALF * cmax));
+                    min(fortran.merge('tsource', max(cmax, 0.0) - cmin, 'fsource', realmax, ...
+                                      'mask', cmin < 0.5 * cmax));
                 % Powell mentioned the following alternative in Section 4 of his COBYLA paper. According to a
                 % test on 20230610, it does not make much difference to the performance.
                 % %denom = maxval(max(cmax, ZERO) - cmin, mask=(cmin < HALF * cmax))
                 r = (fmax - fmin) / denom;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(r >= 0, "R >= 0", srname);
             end

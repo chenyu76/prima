@@ -56,28 +56,15 @@ classdef trustregion_bobyqa_mod
             % The arrays S and HS hold the current search direction and the change in the gradient of Q along S.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
             univar_obj = prima_mat.common.univar_mod();
 
 
-            % Inputs
-            % GOPT_IN(N)
-            % HQ_IN(N, N)
-            % PQ_IN(NPT)
-            % SL(N)
-            % SU(N)
-            % XOPT(N)
-            % XPT(N, NPT)
 
-            % Outputs
-            % D(N)
 
-            % Local variables
             srname = "TRSBOX";
             xbdi = NaN(size(gopt_in));
             sbound = NaN(size(gopt_in));
@@ -91,11 +78,9 @@ classdef trustregion_bobyqa_mod
             tanbd = NaN(size(gopt_in));
             xnew = NaN(size(gopt_in));
 
-            % Sizes
             n = numel(gopt_in);
             npt = numel(pq_in);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(delta > 0, "DELTA > 0", srname);
@@ -106,12 +91,12 @@ classdef trustregion_bobyqa_mod
                                  "SIZE(SL) == N, SL <= 0", srname);
                 debug_obj.assert(numel(su) == n && all(su >= 0, 'all'), ...
                                  "SIZE(SU) == N, SU >= 0", srname);
-                debug_obj.assert(numel(xopt) == n && all(infnan_obj.is_finite_sp(xopt), 'all'), ...
+                debug_obj.assert(numel(xopt) == n && all(isfinite(xopt), 'all'), ...
                                  "SIZE(XOPT) == N, XOPT is finite", srname);
                 debug_obj.assert(all(xopt >= sl & xopt <= su, 'all'), "SL <= XOPT <= SU", srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(all(xpt >= sl, 'all') && all(xpt <= su, 'all'), ...
                                  "SL <= XPT <= SU", srname);
                 debug_obj.assert(numel(d) == n, "SIZE(D) == N", srname);
@@ -119,25 +104,21 @@ classdef trustregion_bobyqa_mod
                 debug_obj.assert(numel(xnew) == n, "SIZE(XNEW) == N", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             % Scale the problem if GOPT contains large values. Otherwise, floating point exceptions may occur.
             % Note that CRVMIN must be scaled back if it is nonzero, but step is scale invariant.
             % N.B.: It is faster and safer to scale by multiplying a reciprocal than by division. See
             % https://fortran-lang.discourse.group/t/ifort-ifort-2021-8-0-1-0e-37-1-0e-38-0/
             if max(abs(gopt_in)) > 1.0e12 % The threshold is empirical.
                 modscal = ...
-                    max(consts_obj.TWO * consts_obj.REALMIN, ...
-                        consts_obj.ONE / max(abs(gopt_in))); % MAX: precaution against underflow.
+                    max(2.0 * realmin, ...
+                        1.0 / max(abs(gopt_in))); % MAX: precaution against underflow.
                 gopt = gopt_in * modscal;
                 pq = pq_in * modscal;
                 hq = hq_in * modscal;
                 scaled = true;
             else
                 modscal = ...
-                    consts_obj.ONE; % This value is not used, but Fortran compilers may complain without it.
+                    1.0; % This value is not used, but Fortran compilers may complain without it.
                 gopt = gopt_in;
                 pq = pq_in;
                 hq = hq_in;
@@ -146,8 +127,8 @@ classdef trustregion_bobyqa_mod
 
             % The initial values of IACT, DREDSQ, and GGSAV are unused but to entertain Fortran compilers.
             % TODO: Check that GGSAV has been initialized before used.
-            dredsq = consts_obj.ZERO;
-            ggsav = consts_obj.ZERO;
+            dredsq = 0.0;
+            ggsav = 0.0;
 
             % The sign of GOPT(I) gives the sign of the change to the I-th variable that will reduce Q from its
             % value at XOPT. Thus XBDI(I) shows whether or not to fix the I-th variable at one of its bounds
@@ -158,8 +139,8 @@ classdef trustregion_bobyqa_mod
             nact = nnz(xbdi ~= 0);
 
             % Initialized D and CRVMIN.
-            d(:) = consts_obj.ZERO;
-            crvmin = -consts_obj.REALMAX;
+            d(:) = 0.0;
+            crvmin = -realmax;
 
             % GNEW is the gradient at the current iterate.
             gnew = gopt;
@@ -167,9 +148,9 @@ classdef trustregion_bobyqa_mod
             % DELSQ is the upper bound on the sum of squares of the free variables.
             delsq = delta * delta;
             % QRED is the reduction in Q so far.
-            qred = consts_obj.ZERO;
+            qred = 0.0;
             % BETA is the coefficient for the previous searching direction in the conjugate gradient method.
-            beta = consts_obj.ZERO;
+            beta = 0.0;
 
             % ITERCG is the number of CG iterations corresponding to the current set of active bounds.
             itercg = 0;
@@ -202,14 +183,14 @@ classdef trustregion_bobyqa_mod
                 else
                     s = beta * s - gnew;
                 end
-                s(linalg_obj.trueloc(xbdi ~= 0)) = consts_obj.ZERO;
+                s(linalg_obj.trueloc(xbdi ~= 0)) = 0.0;
                 stepsq = fortran.sum(fortran.power(s, 2), 'all');
                 ds = ...
                     linalg_obj.inprod(d(linalg_obj.trueloc(xbdi == 0)), ...
                                       s(linalg_obj.trueloc(xbdi == 0)));
 
-                if ~(stepsq > consts_obj.EPS * delsq ...
-                     && gredsq * delsq > fortran.power(tol * qred, 2) && ~infnan_obj.is_nan_sp(ds))
+                if ~(stepsq > eps * delsq && gredsq * delsq > fortran.power(tol * qred, 2) ...
+                     && ~isnan(ds))
                     break
                 end
 
@@ -235,7 +216,7 @@ classdef trustregion_bobyqa_mod
                 end
                 % BSTEP < 0 should not happen. BSTEP can be 0 or NaN when, e.g., DS or STEPSQ becomes Inf.
                 % Powell's code does not handle this.
-                if bstep <= 0 || ~infnan_obj.is_finite_sp(bstep)
+                if bstep <= 0 || ~isfinite(bstep)
                     break
                 end
 
@@ -282,21 +263,17 @@ classdef trustregion_bobyqa_mod
                     (su(s > 0 & xtest > su) - xnew(s > 0 & xtest > su)) ./ s(s > 0 & xtest > su);
                 sbound(s < 0 & xtest < sl) = ...
                     (sl(s < 0 & xtest < sl) - xnew(s < 0 & xtest < sl)) ./ s(s < 0 & xtest < sl);
-                %%MATLAB:
-                %%sbound(s > 0) = (su(s > 0) - xnew(s > 0)) / s(s > 0);
-                %%sbound(s < 0) = (sl(s < 0) - xnew(s < 0)) / s(s < 0);
                 %----------------------------------------------------------------------------------------------%
                 % The code below is mathematically equivalent to the above but numerically inferior as explained.
                 %where (s > 0) sbound = min(stplen * s, su - xnew) / s
                 %where (s < 0) sbound = max(stplen * s, sl - xnew) / s
                 %----------------------------------------------------------------------------------------------%
-                sbound(linalg_obj.trueloc(infnan_obj.is_nan_sp(sbound))) = ...
+                sbound(linalg_obj.trueloc(isnan(sbound))) = ...
                     stplen; % Needed? No if we are sure that D and S are finite.
                 iact = 0;
                 if any(sbound < stplen, 'all')
                     iact = fortran.minloc(sbound, 'dim', 1);
                     stplen = sbound(iact);
-                    %%MATLAB: [stplen, iact] = min(sbound);
                 end
                 %----------------------------------------------------------------------------------------------%
                 % Alternatively, IACT and STPLEN can be calculated as below.
@@ -310,13 +287,12 @@ classdef trustregion_bobyqa_mod
                 %----------------------------------------------------------------------------------------------%
 
                 % Update CRVMIN, GNEW, and D. Set SDEC to the decrease that occurs in Q.
-                sdec = consts_obj.ZERO;
+                sdec = 0.0;
                 if stplen > 0
                     itercg = itercg + 1;
                     rayleighq = shs / stepsq;
                     if iact == 0 && rayleighq > 0
-                        if crvmin ...
-                           <= -consts_obj.REALMAX % CRVMIN <= -REALMAX means CRVMIN has not been set.
+                        if crvmin <= -realmax % CRVMIN <= -REALMAX means CRVMIN has not been set.
                             crvmin = rayleighq;
                         else
                             crvmin = min(crvmin, rayleighq);
@@ -330,12 +306,12 @@ classdef trustregion_bobyqa_mod
                     d = d + stplen * s;
 
                     % Exit in case of Inf/NaN in D.
-                    if ~infnan_obj.is_finite_sp(fortran.sum(abs(d), 'all'))
+                    if ~isfinite(fortran.sum(abs(d), 'all'))
                         d = dold;
                         break
                     end
 
-                    sdec = max(stplen * (ggsav - consts_obj.HALF * stplen * shs), consts_obj.ZERO);
+                    sdec = max(stplen * (ggsav - 0.5 * stplen * shs), 0.0);
                     qred = qred + sdec;
                 end
 
@@ -343,9 +319,7 @@ classdef trustregion_bobyqa_mod
                 if iact > 0
                     nact = nact + 1;
                     debug_obj.assert(abs(s(iact)) > 0, "S(IACT) /= 0", srname);
-                    xbdi(iact) = ...
-                        round(fortran.sign(consts_obj.ONE, ...
-                                           s(iact))); %%MATLAB: xbdi(iact) = sign(s(iact))
+                    xbdi(iact) = round(fortran.sign(1.0, s(iact)));
                     % Exit when NACT = N (NACT > N is impossible). We must update XBDI before exiting!
                     if nact >= n
                         break % This leads to a difference. Why?
@@ -357,15 +331,14 @@ classdef trustregion_bobyqa_mod
                         % region boundary.
                         break
                     end
-                    beta = consts_obj.ZERO;
+                    beta = 0.0;
                     itercg = 0;
                     gredsq = ...
                         fortran.sum(fortran.power(gnew(linalg_obj.trueloc(xbdi == 0)), 2), 'all');
                 elseif stplen < bstep
                     % Either apply another conjugate gradient iteration or exit.
                     % N.B. ITERCG > N - NACT is impossible.
-                    if itercg >= n - nact || sdec <= tol * qred || infnan_obj.is_nan_sp(sdec) ...
-                       || infnan_obj.is_nan_sp(qred)
+                    if itercg >= n - nact || sdec <= tol * qred || isnan(sdec) || isnan(qred)
                         break
                     end
                     beta = gredsq / ggsav; % Has GGSAV got the correct value yet?
@@ -379,7 +352,7 @@ classdef trustregion_bobyqa_mod
             % sets MAXITER to infinity; the loop exits when NACT >= N-1 or the procedure cannot significantly
             % reduce the quadratic model. We set a finite but large MAXITER as a safeguard.
             if twod_search
-                crvmin = consts_obj.ZERO;
+                crvmin = 0.0;
                 maxiter = 10 * (n - nact);
             else
                 maxiter = 0;
@@ -424,7 +397,7 @@ classdef trustregion_bobyqa_mod
                         fortran.sum(fortran.power(d(linalg_obj.trueloc(xbdi == 0)), 2), ...
                                     'all'); % In theory, DREDSQ changes only when NACT increases.
                     dred = d;
-                    dred(linalg_obj.trueloc(xbdi ~= 0)) = consts_obj.ZERO;
+                    dred(linalg_obj.trueloc(xbdi ~= 0)) = 0.0;
                     hdred(:) = powalg_obj.hess_mul(dred, xpt, pq, 'hq', hq);
                     nactsav = nact;
                 end
@@ -439,7 +412,7 @@ classdef trustregion_bobyqa_mod
                 end
                 temp = fortran.sqrt(temp);
                 s = (dredg * d - dredsq * gnew) ./ temp;
-                s(linalg_obj.trueloc(xbdi ~= 0)) = consts_obj.ZERO;
+                s(linalg_obj.trueloc(xbdi ~= 0)) = 0.0;
                 sredg = -temp;
 
                 % By considering the simple bounds on the free variables, calculate an upper bound on the
@@ -461,10 +434,10 @@ classdef trustregion_bobyqa_mod
                 ssq = ...
                     fortran.power(d, 2) ...
                     + fortran.power(s, 2); % Indeed, only SSQ(TRUELOC(XBDI == 0)) is needed.
-                tanbd(:) = consts_obj.ONE;
-                sqdscr(:) = -consts_obj.REALMAX;
+                tanbd(:) = 1.0;
+                sqdscr(:) = -realmax;
                 sqdscr(xbdi == 0 & xopt - sl < fortran.sqrt(ssq)) = ...
-                    fortran.sqrt(max(consts_obj.ZERO, ...
+                    fortran.sqrt(max(0.0, ...
                                      ssq(xbdi == 0 & xopt - sl < fortran.sqrt(ssq)) ...
                                      - fortran.power(xopt(xbdi == 0 ...
                                                           & xopt - sl < fortran.sqrt(ssq)) ...
@@ -474,9 +447,9 @@ classdef trustregion_bobyqa_mod
                     min(tanbd(sqdscr - s > 0), ...
                         (xnew(sqdscr - s > 0) - sl(sqdscr - s > 0)) ...
                         ./ (sqdscr(sqdscr - s > 0) - s(sqdscr - s > 0)));
-                sqdscr(:) = -consts_obj.REALMAX;
+                sqdscr(:) = -realmax;
                 sqdscr(xbdi == 0 & su - xopt < fortran.sqrt(ssq)) = ...
-                    fortran.sqrt(max(consts_obj.ZERO, ...
+                    fortran.sqrt(max(0.0, ...
                                      ssq(xbdi == 0 & su - xopt < fortran.sqrt(ssq)) ...
                                      - fortran.power(su(xbdi == 0 ...
                                                         & su - xopt < fortran.sqrt(ssq)) ...
@@ -486,29 +459,15 @@ classdef trustregion_bobyqa_mod
                     min(tanbd(sqdscr + s > 0), ...
                         (su(sqdscr + s > 0) - xnew(sqdscr + s > 0)) ...
                         ./ (sqdscr(sqdscr + s > 0) + s(sqdscr + s > 0)));
-                tanbd(linalg_obj.trueloc(infnan_obj.is_nan_sp(tanbd))) = consts_obj.ZERO;
+                tanbd(linalg_obj.trueloc(isnan(tanbd))) = 0.0;
                 %----------------------------------------------------------------------------------------------%
-                %%MATLAB code for defining TANBD:
-                %%xfree = (xbdi == 0);
-                %%ssq = NaN(n, 1);
-                %%ssq(xfree) = s(xfree).^2 + d(xfree).^2;
-                %%discmn = NaN(n, 1);
-                %%discmn(xfree) = ssq(xfree) - (xopt(xfree) - sl(xfree))**2;  % This is a discriminant.
-                %%tanbd = 1;
-                %%mask = (xfree & discmn > 0 & sqrt(discmn) - s > 0);
-                %%tanbd(mask) = min(tanbd(mask), (xnew(mask) - sl(mask)) / (sqrt(discmn(mask)) - s(mask)));
-                %%discmn(xfree) = ssq(xfree) - (su(xfree) - xopt(xfree))**2;  % This is a discriminant.
-                %%mask = (xfree & discmn > 0 & sqrt(discmn) + s > 0);
-                %%tanbd(mask) = min(tanbd(mask), (su(mask) - xnew(mask)) / (sqrt(discmn(mask)) + s(mask)));
-                %%tanbd(isnan(tanbd)) = 0;
                 %----------------------------------------------------------------------------------------------%
 
                 iact = 0;
-                hangt_bd = consts_obj.ONE;
+                hangt_bd = 1.0;
                 if any(tanbd < 1, 'all')
                     iact = fortran.minloc(tanbd, 'dim', 1);
                     hangt_bd = tanbd(iact);
-                    %%MATLAB: [hangt_bd, iact] = min(tanbd);
                 end
                 if hangt_bd <= 0
                     break
@@ -529,7 +488,7 @@ classdef trustregion_bobyqa_mod
                 % Seek the greatest reduction in Q for a range of equally spaced values of HANGT in [0, ANGBD],
                 % with HANGT being the TANGENT of HALF the angle of the alternative iteration.
                 args(:) = [shs, dhd, dhs, dredg, sredg];
-                if any(infnan_obj.is_nan_sp(args), 'all')
+                if any(isnan(args), 'all')
                     break
                 end
                 % Define the grid size of the search for HANGT. Powell defined the size to be 4 if hangt_bd is
@@ -537,10 +496,9 @@ classdef trustregion_bobyqa_mod
                 % size, which improves the performance of BOBYQA in general according to a test on 20230827.
                 %grid_size = nint(17.0_RP * hangt_bd + 4.1_RP, kind(grid_size))  ! Powell's version
                 grid_size = 2 * round(17.0 * hangt_bd + 4.1);
-                %%MATLAB: grid_size = 2 * round(17 * hangt_bd + 4.1_RP)
                 hangt = ...
                     univar_obj.interval_max(@(varargin) obj.interval_fun_trsbox(varargin{:}), ...
-                                            consts_obj.ZERO, hangt_bd, args, grid_size);
+                                            0.0, hangt_bd, args, grid_size);
                 sdec = obj.interval_fun_trsbox(hangt, args);
                 if ~(sdec > 0)
                     break
@@ -550,19 +508,16 @@ classdef trustregion_bobyqa_mod
                 % on a free variable, that variable is fixed at the bound. The MIN below is a precaution against
                 % rounding errors.
                 cth = ...
-                    min((consts_obj.ONE - fortran.power(hangt, 2)) ...
-                        / (consts_obj.ONE + fortran.power(hangt, 2)), ...
-                        consts_obj.ONE - fortran.power(hangt, 2));
-                sth = ...
-                    min((hangt + hangt) / (consts_obj.ONE + fortran.power(hangt, 2)), ...
-                        hangt + hangt);
-                gnew = gnew + (cth - consts_obj.ONE) * hdred + sth * hs;
+                    min((1.0 - fortran.power(hangt, 2)) / (1.0 + fortran.power(hangt, 2)), ...
+                        1.0 - fortran.power(hangt, 2));
+                sth = min((hangt + hangt) / (1.0 + fortran.power(hangt, 2)), hangt + hangt);
+                gnew = gnew + (cth - 1.0) * hdred + sth * hs;
                 dold = d;
                 d(linalg_obj.trueloc(xbdi == 0)) = ...
                     cth * d(linalg_obj.trueloc(xbdi == 0)) + sth * s(linalg_obj.trueloc(xbdi == 0));
 
                 % Exit in case of Inf/NaN in D.
-                if ~infnan_obj.is_finite_sp(fortran.sum(abs(d), 'all'))
+                if ~isfinite(fortran.sum(abs(d), 'all'))
                     d = dold;
                     break
                 end
@@ -571,10 +526,8 @@ classdef trustregion_bobyqa_mod
                 qred = qred + sdec;
                 if iact >= 1 && iact <= n && hangt >= hangt_bd % D(IACT) reaches lower/upper bound.
                     xbdi(iact) = ...
-                        round(fortran.sign(consts_obj.ONE, ...
-                                           xopt(iact) + d(iact) ...
-                                           - consts_obj.HALF * (sl(iact) + su(iact))));
-                    %%MATLAB: xbdi(iact) = sign(xopt(iact)+d(iact) - 0.5*(sl+su));
+                        round(fortran.sign(1.0, ...
+                                           xopt(iact) + d(iact) - 0.5 * (sl(iact) + su(iact))));
                 elseif ~(sdec > tol * qred) % SDEC is small or NaN occurs
                     break
                 end
@@ -587,8 +540,8 @@ classdef trustregion_bobyqa_mod
             d = xnew - xopt;
 
             % Set CRVMIN to ZERO if it has never been set or becomes NaN due to ill conditioning.
-            if crvmin <= -consts_obj.REALMAX || infnan_obj.is_nan_sp(crvmin)
-                crvmin = consts_obj.ZERO;
+            if crvmin <= -realmax || isnan(crvmin)
+                crvmin = 0.0;
             end
 
             % Scale CRVMIN back before return. Note that the trust-region step is scale invariant.
@@ -596,27 +549,15 @@ classdef trustregion_bobyqa_mod
                 crvmin = crvmin / modscal;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 % Due to rounding, it may happen that ||D|| > DELTA, but ||D|| > 2*DELTA is highly improbable.
-                debug_obj.assert(linalg_obj.p_norm(d) <= consts_obj.TWO * delta, ...
-                                 "||D|| <= 2*DELTA", srname);
+                debug_obj.assert(linalg_obj.p_norm(d) <= 2.0 * delta, "||D|| <= 2*DELTA", srname);
                 debug_obj.assert(crvmin >= 0, "CRVMIN >= 0", srname);
                 % D is supposed to satisfy the bound constraints SL <= XOPT + D <= SU.
-                debug_obj.assert(all(xopt + d ...
-                                     >= sl ...
-                                        - consts_obj.TEN * consts_obj.EPS ...
-                                          * max(consts_obj.ONE, abs(sl)) ...
-                                     & xopt + d ...
-                                       <= su ...
-                                          + consts_obj.TEN * consts_obj.EPS ...
-                                            * max(consts_obj.ONE, abs(su)), 'all'), ...
+                debug_obj.assert(all(xopt + d >= sl - 10.0 * eps * max(1.0, abs(sl)) ...
+                                     & xopt + d <= su + 10.0 * eps * max(1.0, abs(su)), 'all'), ...
                                  "SL <= XOPT + D <= SU", srname);
             end
 
@@ -631,33 +572,21 @@ classdef trustregion_bobyqa_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "INTERVAL_FUN_TRSBOX";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(args) == 5, "SIZE(ARGS) == 5", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            f = consts_obj.ZERO;
+            f = 0.0;
             if abs(hangt) > 0
-                sth = (hangt + hangt) / (consts_obj.ONE + hangt * hangt);
+                sth = (hangt + hangt) / (1.0 + hangt * hangt);
                 f = args(1) + hangt * (hangt * args(2) - args(3) - args(3));
-                f = sth * (hangt * args(4) - args(5) - consts_obj.HALF * sth * f);
+                f = sth * (hangt * args(4) - args(5) - 0.5 * sth * f);
                 % N.B.: ARGS = [SHS, DHD, DHS, DREDG, SREDG]
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -666,13 +595,10 @@ classdef trustregion_bobyqa_mod
             % This function updates the trust region radius according to RATIO and DNORM.
             %--------------------------------------------------------------------------------------------------%
 
-            % Generic module
             consts_obj = prima_mat.common.consts_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             debug_obj = prima_mat.common.debug_mod();
 
 
-            % Input
             % Current trust-region radius
             % Norm of current trust-region step
             % Ratio threshold for contraction
@@ -681,12 +607,9 @@ classdef trustregion_bobyqa_mod
             % Expansion factor
             % Reduction ratio
 
-            % Outputs
 
-            % Local variables
             srname = "TRRAD";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(delta_in >= dnorm && dnorm > 0, "DELTA_IN >= DNORM > 0", srname);
                 debug_obj.assert(eta1 >= 0 && eta1 <= eta2 && eta2 < 1, "0 <= ETA1 <= ETA2 < 1", ...
@@ -697,12 +620,8 @@ classdef trustregion_bobyqa_mod
                                  "0 < GAMMA1 < 1 < GAMMA2", srname);
                 % By the definition of RATIO in ratio.f90, RATIO cannot be NaN unless the actual reduction is
                 % NaN, which should NOT happen due to the moderated extreme barrier.
-                debug_obj.assert(~infnan_obj.is_nan_sp(ratio), "RATIO is not NaN", srname);
+                debug_obj.assert(~isnan(ratio), "RATIO is not NaN", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if ratio <= eta1
                 delta = min(gamma1 * delta_in, dnorm); % Powell's BOBYQA.
@@ -726,11 +645,6 @@ classdef trustregion_bobyqa_mod
             % %    delta = max(delta_in * (1.0_RP + gamma2) / 2.0_RP, gamma2 * dnorm)
             % %end if
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(delta > 0, "DELTA > 0", srname);
             end

@@ -220,12 +220,10 @@ classdef lincoa_mod
             %   %--------------------------------------------------------------------------%
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
             preproc_obj = prima_mat.common.preproc_mod();
@@ -236,40 +234,19 @@ classdef lincoa_mod
             lincob_obj = prima_mat.lincoa.lincob_mod();
 
 
-            % Compulsory arguments
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % X(N)
 
-            % Optional inputs
-            % Aeq(Meq, N)
-            % Aineq(Mineq, N)
-            % Beq(Meq)
-            % Bineq(Mineq)
-            % XL(N)
-            % XU(N)
 
-            % Optional outputs
-            chist = []; % CHIST(MAXCHIST)
-            fhist = []; % FHIST(MAXFHIST)
-            xhist = []; % XHIST(N, MAXXHIST)
+            chist = [];
+            fhist = [];
+            xhist = [];
 
-            % Local variables
             solver = "LINCOA";
             srname = "LINCOA";
             eta1_loc = NaN;
             xl_loc = NaN(size(x));
             xu_loc = NaN(size(x));
-            % Aeq_LOC(Meq, N)
-            % Aineq_LOC(Mineq, N)
             % AMAT(N, M); each column corresponds to a constraint
-            % Beq_LOC(Meq)
-            % Bineq_LOC(Mineq)
-            % BVEC(M)
-            % CHIST_LOC(MAXCHIST)
-            % FHIST_LOC(MAXFHIST)
-            % XHIST_LOC(N, MAXXHIST)
 
-            % Sizes
             ipObj = inputParser();
             addParameter(ipObj, 'Aineq', NaN);
             addParameter(ipObj, 'bineq', NaN);
@@ -287,8 +264,8 @@ classdef lincoa_mod
             addParameter(ipObj, 'iprint', NaN);
             addParameter(ipObj, 'eta1', NaN);
             addParameter(ipObj, 'eta2', NaN);
-            addParameter(ipObj, 'gamma1', NaN);
-            addParameter(ipObj, 'gamma2', NaN);
+            addParameter(ipObj, 'gamma1', 0.5);
+            addParameter(ipObj, 'gamma2', 2.0);
             addParameter(ipObj, 'maxhist', NaN);
             addParameter(ipObj, 'maxfilt', NaN);
             addParameter(ipObj, 'callback_fcn', []);
@@ -309,8 +286,8 @@ classdef lincoa_mod
             iprint = ipObj.Results.iprint;
             eta1 = ipObj.Results.eta1;
             eta2 = ipObj.Results.eta2;
-            gamma1 = ipObj.Results.gamma1;
-            gamma2 = ipObj.Results.gamma2;
+            gamma1_loc = ipObj.Results.gamma1;
+            gamma2_loc = ipObj.Results.gamma2;
             maxhist = ipObj.Results.maxhist;
             maxfilt = ipObj.Results.maxfilt;
             callback_fcn = ipObj.Results.callback_fcn;
@@ -326,7 +303,6 @@ classdef lincoa_mod
             end
             n = numel(x);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(mineq >= 0, "Mineq >= 0", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
@@ -401,8 +377,7 @@ classdef lincoa_mod
                     xl_loc = xl;
                 end
             end
-            xl_loc(linalg_obj.trueloc(infnan_obj.is_nan_sp(xl_loc) ...
-                                      | xl_loc < -consts_obj.BOUNDMAX)) = ...
+            xl_loc(linalg_obj.trueloc(isnan(xl_loc) | xl_loc < -consts_obj.BOUNDMAX)) = ...
                 -consts_obj.BOUNDMAX;
 
             xu_loc(:) = consts_obj.BOUNDMAX;
@@ -411,8 +386,7 @@ classdef lincoa_mod
                     xu_loc = xu;
                 end
             end
-            xu_loc(linalg_obj.trueloc(infnan_obj.is_nan_sp(xu_loc) ...
-                                      | xu_loc > consts_obj.BOUNDMAX)) = ...
+            xu_loc(linalg_obj.trueloc(isnan(xu_loc) | xu_loc > consts_obj.BOUNDMAX)) = ...
                 consts_obj.BOUNDMAX;
 
             % If RHOBEG is present, then RHOBEG_LOC is a copy of RHOBEG; otherwise, RHOBEG_LOC takes the default
@@ -425,8 +399,8 @@ classdef lincoa_mod
                 % combine the evaluation of PRESENT(RHOEND) and the evaluation of IS_FINITE(RHOEND) as
                 % "IF (PRESENT(RHOEND) .AND. IS_FINITE(RHOEND))". The compiler may choose to evaluate the
                 % IS_FINITE(RHOEND) even if PRESENT(RHOEND) is false!
-                if infnan_obj.is_finite_sp(rhoend) && rhoend > 0
-                    rhobeg_loc = max(consts_obj.TEN * rhoend, consts_obj.RHOBEG_DFT);
+                if isfinite(rhoend) && rhoend > 0
+                    rhobeg_loc = max(10.0 * rhoend, consts_obj.RHOBEG_DFT);
                 else
                     rhobeg_loc = consts_obj.RHOBEG_DFT;
                 end
@@ -438,7 +412,7 @@ classdef lincoa_mod
                 rhoend_loc = rhoend;
             elseif rhobeg_loc > 0
                 rhoend_loc = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min(consts_obj.RHOEND_DFT / consts_obj.RHOBEG_DFT * rhobeg_loc, ...
                             consts_obj.RHOEND_DFT));
             else
@@ -487,31 +461,21 @@ classdef lincoa_mod
                 eta1_loc = eta1;
             elseif ~ismember('eta2', ipObj.UsingDefaults)
                 if eta2 > 0 && eta2 < 1
-                    eta1_loc = max(consts_obj.EPS, eta2 / 7.0);
+                    eta1_loc = max(eps, eta2 / 7.0);
                 end
             else
-                eta1_loc = consts_obj.TENTH;
+                eta1_loc = 0.1;
             end
 
             if ~ismember('eta2', ipObj.UsingDefaults)
                 eta2_loc = eta2;
             elseif eta1_loc > 0 && eta1_loc < 1
-                eta2_loc = (eta1_loc + consts_obj.TWO) / 3.0;
+                eta2_loc = (eta1_loc + 2.0) / 3.0;
             else
                 eta2_loc = 0.7;
             end
 
-            if ismember('gamma1', ipObj.UsingDefaults)
-                gamma1_loc = consts_obj.HALF;
-            else
-                gamma1_loc = gamma1;
-            end
 
-            if ismember('gamma2', ipObj.UsingDefaults)
-                gamma2_loc = consts_obj.TWO;
-            else
-                gamma2_loc = gamma2;
-            end
 
             if ismember('maxhist', ipObj.UsingDefaults)
                 maxhist_loc = max([maxfun_loc, n + 3, consts_obj.MAXFUN_DIM_DFT * n]);
@@ -566,7 +530,6 @@ classdef lincoa_mod
             end
             %--------------------------------------------------------------------------------------------------%
 
-            % Deallocate variables not needed any more. We prefer explicit deallocation to the automatic one.
 
 
             % Write the outputs.
@@ -578,9 +541,7 @@ classdef lincoa_mod
             % Copy XHIST_LOC to XHIST if needed.
             if nargout >= 5
                 nhist = min(nf_loc, size(xhist_loc, 2));
-                %----------------------------------------------------%
-                memory_obj.alloc_rmatrix_sp(n, nhist); % Removable in F2003.
-                %----------------------------------------------------%
+                memory_obj.alloc_rmatrix_sp(n, nhist);
                 xhist = xhist_loc(:, 1:nhist);
                 % N.B.:
                 % 0. Allocate XHIST as long as it is present, even if the size is 0; otherwise, it will be
@@ -600,18 +561,14 @@ classdef lincoa_mod
             % Copy FHIST_LOC to FHIST if needed.
             if nargout >= 6
                 nhist = min(nf_loc, numel(fhist_loc));
-                %--------------------------------------------------%
-                memory_obj.alloc_rvector_sp(nhist); % Removable in F2003.
-                %--------------------------------------------------%
+                memory_obj.alloc_rvector_sp(nhist);
                 fhist = fhist_loc(1:nhist); % The same as XHIST, we must cap FHIST at NF_LOC.
             end
 
             % Copy CHIST_LOC to CHIST if needed.
             if nargout >= 7
                 nhist = min(nf_loc, numel(chist_loc));
-                %--------------------------------------------------%
-                memory_obj.alloc_rvector_sp(nhist); % Removable in F2003.
-                %--------------------------------------------------%
+                memory_obj.alloc_rvector_sp(nhist);
                 chist = chist_loc(1:nhist); % The same as XHIST, we must cap CHIST at NF_LOC.
             end
 
@@ -623,28 +580,25 @@ classdef lincoa_mod
                                   + " function evaluation(s) is recorded");
             end
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf_loc <= maxfun_loc, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
                 nhist = min(nf_loc, maxhist_loc);
                 if nargout >= 5
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == nhist, ...
                                      "SIZE(XHIST) == [N, NHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist), 'all'), ...
-                                     "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist), 'all'), "XHIST does not contain NaN", ...
+                                     srname);
                 end
                 if nargout >= 6
                     debug_obj.assert(numel(fhist) == nhist, "SIZE(FHIST) == NHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist) ...
-                                          | infnan_obj.is_posinf_sp(fhist), 'all'), ...
+                    debug_obj.assert(~any(isnan(fhist) | fhist == Inf, 'all'), ...
                                      "FHIST does not contain NaN/+Inf", srname);
                 end
                 if nargout >= 7
                     debug_obj.assert(numel(chist) == nhist, "SIZE(CHIST) == NHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(chist) ...
-                                          | infnan_obj.is_posinf_sp(chist), 'all'), ...
+                    debug_obj.assert(~any(isnan(chist) | chist == Inf, 'all'), ...
                                      "CHIST does not contain NaN/+Inf", srname);
                 end
                 if nargout >= 6 && nargout >= 7
@@ -675,26 +629,20 @@ classdef lincoa_mod
             % is essential for LINCOA.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
 
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             solver = "LINCOA";
             srname = "GET_LINCON";
             idmat = NaN(numel(x0));
 
-            % Sizes
             n = numel(x0);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(Aineq, 1) == numel(bineq) && size(Aineq, 2) == n, ...
                                  "SIZE(AINEQ) == [SIZE(BINEQ), N]", srname);
@@ -703,10 +651,6 @@ classdef lincoa_mod
                 debug_obj.assert(numel(xl) == n && numel(xu) == n, "SIZE(XL) == SIZE(XU) == N", ...
                                  srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Decide the number of nontrivial and valid (gradient is nonzero) constraints.
             mxl = nnz(xl > -consts_obj.BOUNDMAX);
@@ -750,9 +694,6 @@ classdef lincoa_mod
                          reshape(-Aeq(ieq, :).', 1, []), reshape(Aeq(ieq, :).', 1, []), ...
                          reshape(Aineq(iineq, :).', 1, [])], size(amat));
             bvec = [-xl(ixl); xu(ixu); -beq(ieq); beq(ieq); bineq(iineq)];
-            %%MATLAB code:
-            %%amat = [-idmat(:, ixl), idmat(:, ixu), -Aeq(ieq, :)', Aeq(ieq, :)', Aineq(iineq, :)'];
-            %%bvec = [-xl(ixl); xu(ixu); -beq(ieq); beq(ieq); bineq(iineq)];
 
             % Modify BVEC if necessary so that the initial point is feasible.
             Aeqx0 = linalg_obj.matprod21(Aeq, x0);
@@ -767,7 +708,7 @@ classdef lincoa_mod
             % Deallocate memory.
 
             % Print a warning if the starting point is sufficiently infeasible and the constraints are modified.
-            smallx = fortran.power(consts_obj.TEN, max(-6, -consts_obj.MAXPOW10)) * rhoend;
+            smallx = fortran.power(10.0, max(-6, -consts_obj.MAXPOW10)) * rhoend;
             constr_modified = ...
                 any(x0 + smallx < xl, 'all') || any(x0 - smallx > xu, 'all') ...
                 || any(abs(Aeqx0 - beq) > smallx * Aeq_norm, 'all') ...
@@ -778,19 +719,13 @@ classdef lincoa_mod
                                   + " modified the right-hand sides of the constraints to make it feasible");
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(amat, 1) == numel(x0) && size(amat, 2) == numel(bvec), ...
                                  "SIZE(AMAT) == [SIZE(X), SIZE(BVEC)]", srname);
                 debug_obj.assert(all(linalg_obj.matprod12(x0, amat) - bvec ...
-                                     <= max(fortran.power(consts_obj.TEN, ...
-                                                          max(-12, -consts_obj.MAXPOW10)), ...
-                                            100.0 * consts_obj.EPS) ...
-                                        * (consts_obj.ONE + fortran.sum(abs(x0), 'all') ...
+                                     <= max(fortran.power(10.0, max(-12, -consts_obj.MAXPOW10)), ...
+                                            100.0 * eps) ...
+                                        * (1.0 + fortran.sum(abs(x0), 'all') ...
                                            + fortran.sum(abs(bvec), 'all')), 'all'), ...
                                  "The starting point is feasible", srname);
             end

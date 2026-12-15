@@ -50,36 +50,24 @@ classdef trustregion_newuoa_mod
             % - INFO = -1: too much rounding error to continue.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
             univar_obj = prima_mat.common.univar_mod();
 
 
-            % Inputs
-            % GOPT_IN(N)
-            % HQ_IN(N, N)
-            % PQ_IN(NPT)
-            % XPT(N, NPT)
 
-            % Outputs
-            % S(N)
 
-            % Local variables
             srname = "TRSAPP";
             iter = NaN;
             args = NaN(4, 1);
             hd = NaN(size(gopt_in));
             hs = NaN(size(gopt_in));
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(delta > 0, "DELTA > 0", srname);
@@ -87,13 +75,9 @@ classdef trustregion_newuoa_mod
                 debug_obj.assert(size(hq_in, 1) == n && linalg_obj.issymmetric(hq_in), ...
                                  "HQ is an NxN symmetric matrix", srname);
                 debug_obj.assert(numel(pq_in) == npt, "SIZE(PQ) = NPT", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(numel(s) == n, "SIZE(S) == N", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Scale the problem if GOPT contains large values. Otherwise, floating point exceptions may occur.
             % Note that CRVMIN must be scaled back if it is nonzero, but the step is scale invariant.
@@ -101,24 +85,24 @@ classdef trustregion_newuoa_mod
             % https://fortran-lang.discourse.group/t/ifort-ifort-2021-8-0-1-0e-37-1-0e-38-0/
             if max(abs(gopt_in)) > 1.0e12 % The threshold is empirical.
                 modscal = ...
-                    max(consts_obj.TWO * consts_obj.REALMIN, ...
-                        consts_obj.ONE / max(abs(gopt_in))); % MAX: precaution against underflow.
+                    max(2.0 * realmin, ...
+                        1.0 / max(abs(gopt_in))); % MAX: precaution against underflow.
                 gopt = gopt_in * modscal;
                 pq = pq_in * modscal;
                 hq = hq_in * modscal;
                 scaled = true;
             else
                 modscal = ...
-                    consts_obj.ONE; % This value is not used, but Fortran compilers may complain without it.
+                    1.0; % This value is not used, but Fortran compilers may complain without it.
                 gopt = gopt_in;
                 pq = pq_in;
                 hq = hq_in;
                 scaled = false;
             end
 
-            s(:) = consts_obj.ZERO;
-            crvmin = consts_obj.ZERO;
-            qred = consts_obj.ZERO;
+            s(:) = 0.0;
+            crvmin = 0.0;
+            qred = 0.0;
             info_loc = 2; % Default exit flag is 2, i.e., MAXITER is attained
 
             % Prepare for the first line search.
@@ -132,9 +116,9 @@ classdef trustregion_newuoa_mod
             gg0 = gg;
             d = -g;
             dd = gg;
-            ds = consts_obj.ZERO;
-            ss = consts_obj.ZERO;
-            hs(:) = consts_obj.ZERO;
+            ds = 0.0;
+            ss = 0.0;
+            hs(:) = 0.0;
             delsq = delta * delta;
             maxiter = n;
 
@@ -154,7 +138,7 @@ classdef trustregion_newuoa_mod
             % two-dimensional search, the two-dimensional subspace at each iteration being span(S, -G).
             for iter = 1:maxiter
                 % Exit if G contains NaN.
-                if infnan_obj.is_nan_sp(gg)
+                if isnan(gg)
                     info_loc = -1;
                     break
                 end
@@ -177,11 +161,11 @@ classdef trustregion_newuoa_mod
 
                     % Powell's code does not have the following two IFs.
                     %--------------------------------------------------%
-                    if dd <= consts_obj.EPS * delsq
+                    if dd <= eps * delsq
                         info_loc = 0;
                         break
                     end
-                    if infnan_obj.is_nan_sp(ds)
+                    if isnan(ds)
                         info_loc = -1;
                         break
                     end
@@ -204,7 +188,7 @@ classdef trustregion_newuoa_mod
                 if bstep <= 0
                     break
                 end
-                if ~infnan_obj.is_finite_sp(bstep)
+                if ~isfinite(bstep)
                     info_loc = -1;
                     break
                 end
@@ -224,7 +208,7 @@ classdef trustregion_newuoa_mod
                     end
                 end
                 % QADD is the reduction of Q due to the new CG step.
-                qadd = alpha * (gg - consts_obj.HALF * alpha * dhd);
+                qadd = alpha * (gg - 0.5 * alpha * dhd);
                 % QRED is the reduction of Q up to now.
                 qred = qred + qadd;
                 % QADD and QRED will be used in the 2-dimensional minimization if any.
@@ -244,7 +228,7 @@ classdef trustregion_newuoa_mod
                 % the 2-dimensional minimization if any.
                 % Exit in case of Inf/NaN in S. This should come the first! Otherwise, we may return an S that
                 % contains NaN and fulfills other exit conditions.
-                if ~infnan_obj.is_finite_sp(fortran.sum(abs(s), 'all'))
+                if ~isfinite(fortran.sum(abs(s), 'all'))
                     s = sold;
                     info_loc = -1;
                     break
@@ -252,7 +236,7 @@ classdef trustregion_newuoa_mod
 
                 % Exit if CG path cuts the boundary. It is the only possibility that TWOD_SEARCH is true.
                 if alpha >= bstep || ss >= delsq
-                    crvmin = consts_obj.ZERO;
+                    crvmin = 0.0;
                     twod_search = ...
                         n >= 2 ...
                         && gg > fortran.power(tol, 2) * gg0; % TWOD_SEARCH should be FALSE if N = 1.
@@ -276,7 +260,7 @@ classdef trustregion_newuoa_mod
                 end
             end
 
-            if ss <= 0 || infnan_obj.is_nan_sp(ss)
+            if ss <= 0 || isnan(ss)
                 % This may occur for ill-conditioned problems due to rounding.
                 info_loc = -1;
                 twod_search = false;
@@ -295,7 +279,7 @@ classdef trustregion_newuoa_mod
             % which is the norm square of the gradient at the current iterate.
             for iter = 1:maxiter
                 % Exit if G contains NaN.
-                if infnan_obj.is_nan_sp(gg)
+                if isnan(gg)
                     info_loc = -1;
                     break
                 end
@@ -338,8 +322,8 @@ classdef trustregion_newuoa_mod
                 d = linalg_obj.p_norm(s) / linalg_obj.p_norm(d) * d;
                 % In precise arithmetic, INPROD(D, S) = 0 and ||D|| = ||S|| = DELTA.
                 if abs(linalg_obj.inprod(d, s)) ...
-                   >= consts_obj.TENTH * linalg_obj.p_norm(d) * linalg_obj.p_norm(s) ...
-                   || linalg_obj.p_norm(d) >= consts_obj.TWO * delta
+                   >= 0.1 * linalg_obj.p_norm(d) * linalg_obj.p_norm(s) ...
+                   || linalg_obj.p_norm(d) >= 2.0 * delta
                     info_loc = -1;
                     break
                 end
@@ -351,7 +335,7 @@ classdef trustregion_newuoa_mod
                 dg = linalg_obj.inprod(d, g);
                 dhd = linalg_obj.inprod(hd, d);
                 dhs = linalg_obj.inprod(hd, s);
-                args(:) = [sg, consts_obj.HALF * (shs - dhd), dg, dhs];
+                args(:) = [sg, 0.5 * (shs - dhd), dg, dhs];
                 % The 50 in the line below was chosen by Powell. It works the best in tests, MAGICALLY. Larger
                 % (e.g., 60, 100) or smaller (e.g., 20, 40) values will worsen the performance of NEWUOA. Why??
                 angle = ...
@@ -364,16 +348,14 @@ classdef trustregion_newuoa_mod
                 s = cth * s + sth * d;
 
                 % Exit in case of Inf/NaN in S.
-                if ~infnan_obj.is_finite_sp(fortran.sum(abs(s), 'all'))
+                if ~isfinite(fortran.sum(abs(s), 'all'))
                     s = sold;
                     info_loc = -1;
                     break
                 end
 
                 % Test for convergence.
-                reduc = ...
-                    obj.circle_fun_trsapp(consts_obj.ZERO, args) ...
-                    - obj.circle_fun_trsapp(angle, args);
+                reduc = obj.circle_fun_trsapp(0.0, args) - obj.circle_fun_trsapp(angle, args);
                 qred = qred + reduc;
                 if reduc / qred <= tol
                     info_loc = 1;
@@ -386,8 +368,8 @@ classdef trustregion_newuoa_mod
             end
 
             % Set CRVMIN to zero if it is NaN, which may happen if the problem is ill-conditioned.
-            if infnan_obj.is_nan_sp(crvmin)
-                crvmin = consts_obj.ZERO;
+            if isnan(crvmin)
+                crvmin = 0.0;
             end
 
             % Scale CRVMIN back before return. Note that the trust-region step is scale invariant.
@@ -396,17 +378,11 @@ classdef trustregion_newuoa_mod
             end
 
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(s) == n && all(infnan_obj.is_finite_sp(s), 'all'), ...
+                debug_obj.assert(numel(s) == n && all(isfinite(s), 'all'), ...
                                  "SIZE(S) == N, S is finite", srname);
                 % Due to rounding, it may happen that ||S|| > DELTA, but ||S|| > 2*DELTA is highly improbable.
-                debug_obj.assert(linalg_obj.p_norm(s) <= consts_obj.TWO * delta, ...
-                                 "||S|| <= 2*DELTA", srname);
+                debug_obj.assert(linalg_obj.p_norm(s) <= 2.0 * delta, "||S|| <= 2*DELTA", srname);
                 debug_obj.assert(crvmin >= 0, "CRVMIN >= 0", srname);
             end
 
@@ -419,29 +395,17 @@ classdef trustregion_newuoa_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "CIRCLE_FUN_TRSAPP";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(args) == 4, "SIZE(ARGS) == 4", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             cth = fortran.cos(theta);
             sth = fortran.sin(theta);
             f = (args(1) + args(2) * cth) * cth + (args(3) + args(4) * cth) * sth;
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -450,13 +414,10 @@ classdef trustregion_newuoa_mod
             % This function updates the trust region radius according to RATIO and DNORM.
             %--------------------------------------------------------------------------------------------------%
 
-            % Generic module
             consts_obj = prima_mat.common.consts_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             debug_obj = prima_mat.common.debug_mod();
 
 
-            % Input
             % Current trust-region radius
             % Norm of current trust-region step
             % Ratio threshold for contraction
@@ -465,12 +426,9 @@ classdef trustregion_newuoa_mod
             % Expansion factor
             % Reduction ratio
 
-            % Outputs
 
-            % Local variables
             srname = "TRRAD";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(delta_in >= dnorm && dnorm > 0, "DELTA_IN >= DNORM > 0", srname);
                 debug_obj.assert(eta1 >= 0 && eta1 <= eta2 && eta2 < 1, "0 <= ETA1 <= ETA2 < 1", ...
@@ -481,12 +439,8 @@ classdef trustregion_newuoa_mod
                                  "0 < GAMMA1 < 1 < GAMMA2", srname);
                 % By the definition of RATIO in ratio.f90, RATIO cannot be NaN unless the actual reduction is
                 % NaN, which should NOT happen due to the moderated extreme barrier.
-                debug_obj.assert(~infnan_obj.is_nan_sp(ratio), "RATIO is not NaN", srname);
+                debug_obj.assert(~isnan(ratio), "RATIO is not NaN", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if ratio <= eta1
                 delta = gamma1 * dnorm; % Powell's UOBYQA/NEWUOA.
@@ -512,11 +466,6 @@ classdef trustregion_newuoa_mod
             % %    delta = max(delta_in * (1.0_RP + gamma2) / 2.0_RP, gamma2 * dnorm)
             % %end if
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(delta > 0, "DELTA > 0", srname);
             end

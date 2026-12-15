@@ -176,23 +176,13 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % In-outputs
-            % A(SIZE(X), SIZE(X))
-            % Local variables
             srname = "R1_SYM";
 
-            % Sizes
             n = numel(x);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(A, 1) == n && size(A, 2) == n, "SIZE(A) == [N, N]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Only update the LOWER TRIANGULAR part of A.
             for j = 1:n
@@ -206,11 +196,6 @@ classdef linalg_mod
             % to A(UPPER_TRI) rather than set A = (A'+A)/2. When X is rather small or large, calculating
             % OUTPROD(X, X) can be a bad idea, even though it guarantees symmetry in finite-precision arithmetic.
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(A, 1) == n && obj.issymmetric(A), ...
                                  "A is N-by-N and symmetric", srname);
@@ -228,29 +213,16 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % In-outputs
-            % A(SIZE(X), SIZE(Y))
-            % Local variables
             srname = "R1";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(A, 1) == numel(x) && size(A, 2) == numel(y), ...
                                  "SIZE(A) == [SIZE(X), SIZE(Y)]", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             % N.B.: The use of OUTPROD is expensive memory-wise, but it is not our concern in this implementation.
             A = A + obj.outprod(alpha * x, y);
             %A = A + alpha * outprod(x, y)
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -263,24 +235,14 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % In-outputs
-            % A(SIZE(X), SIZE(X))
-            % Local variables
             srname = "R2_SYM";
 
-            % Sizes
             n = numel(x);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(y) == n, "SIZE(Y) == N", srname);
                 debug_obj.assert(size(A, 1) == n && size(A, 2) == n, "SIZE(A) == [N, N]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             for j = 1:n
                 A(j:n, j) = A(j:n, j) + alpha * x(j:n) * y(j) + alpha * y(j:n) * x(j);
@@ -291,11 +253,6 @@ classdef linalg_mod
             % above lines for NEWUOA, where SYMMETRIZE should copy A(LOWER_TRI) to A(UPPER_TRI), although
             % ALPHA*( X*Y^T + Y*X^T) is guaranteed symmetric even in floating-point arithmetic.
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(obj.issymmetric(A), "A is symmetric", srname);
             end
@@ -312,15 +269,8 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % U(SIZE(X))
-            % V(SIZE(Y))
-            % In-outputs
-            % A(SIZE(X), SIZE(Y))
-            % Local variables
             srname = "R2";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(u) == numel(x), "SIZE(U) == SIZE(X)", srname);
                 debug_obj.assert(numel(v) == numel(y), "SIZE(V) == SIZE(Y)", srname);
@@ -328,17 +278,9 @@ classdef linalg_mod
                                  "SIZE(A) == [SIZE(X), SIZE(Y)]", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             % N.B.: The use of OUTPROD is expensive memory-wise, but it is not our concern in this implementation.
             A = A + obj.outprod(alpha * x, y) + obj.outprod(beta * u, v);
             %A = A + (alpha * outprod(x, y) + beta * outprod(u, v))
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -350,20 +292,12 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             z = NaN(size(y, 2), 1);
-            % Local variables
             srname = "MATPROD12";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == size(y, 1), "SIZE(X) == SIZE(Y, 1)", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             for j = 1:size(y, 2)
                 % When interfaced with MATLAB, the following seems more efficient than a loop, which is strange
@@ -372,11 +306,6 @@ classdef linalg_mod
                 z(j) = obj.inprod(x, y(:, j));
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(z) == size(y, 2), "SIZE(Z) == SIZE(Y, 2)", srname);
             end
@@ -391,31 +320,18 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             z = NaN(size(x, 1), 1);
-            % Local variables
             srname = "MATPROD21";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(x, 2) == numel(y), "SIZE(X, 2) == SIZE(Y)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            z(:) = consts_obj.ZERO;
+            z(:) = 0.0;
             for j = 1:size(x, 2)
                 z = z + x(:, j) * y(j);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(z) == size(x, 1), "SIZE(Z) == SIZE(X, 1)", srname);
             end
@@ -430,33 +346,20 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             z = NaN(size(x, 1), size(y, 2));
-            % Local variables
             srname = "MATPROD22";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(x, 2) == size(y, 1), "SIZE(X, 2) == SIZE(Y, 1)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            z(:) = consts_obj.ZERO;
+            z(:) = 0.0;
             for j = 1:size(y, 2)
                 for i = 1:size(x, 2)
                     z(:, j) = z(:, j) + x(:, i) * y(i, j);
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(z, 1) == size(x, 1) && size(z, 2) == size(y, 2), ...
                                  "[SIZE(Z) == SIZE(X, 1), SIZE(Y, 2)]", srname);
@@ -471,28 +374,16 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "INPROD";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == numel(y), "SIZE(X) == SIZE(Y)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            z = consts_obj.ZERO;
+            z = 0.0;
             for i = 1:numel(x)
                 z = z + x(i) * y(i);
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -503,25 +394,13 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             z = NaN(numel(x), numel(y));
-            % Local variables
             srname = "OUTPROD";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             for i = 1:numel(y)
                 z(:, i) = x * y(i);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(z, 1) == numel(x) && size(z, 2) == numel(y), ...
                                  "SIZE(Z) == [SIZE(X), SIZE(Y)]", srname);
@@ -536,28 +415,16 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             x = NaN(max(n, 0));
-            % Local variables
             srname = "EYE1";
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if size(x, 1) * size(x, 2) > 0
-                x(:) = consts_obj.ZERO;
+                x(:) = 0.0;
                 for i = 1:min(size(x, 1), size(x, 2))
-                    x(i, i) = consts_obj.ONE;
+                    x(i, i) = 1.0;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(x, 1) == max(n, 0) && size(x, 2) == max(n, 0), ...
                                  "SIZE(X) == [N, N]", srname);
@@ -572,28 +439,16 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             x = NaN(max(m, 0), max(n, 0));
-            % Local variables
             srname = "EYE2";
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if size(x, 1) * size(x, 2) > 0
-                x(:) = consts_obj.ZERO;
+                x(:) = 0.0;
                 for i = 1:min(size(x, 1), size(x, 2))
-                    x(i, i) = consts_obj.ONE;
+                    x(i, i) = 1.0;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(x, 1) == max(m, 0) && size(x, 2) == max(n, 0), ...
                                  "SIZE(X) == [M, N]", srname);
@@ -609,29 +464,19 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
             x = NaN(size(A, 2), 1);
-            % Local variables
             srname = "SOLVE";
             P = NaN(size(A, 1), 1);
             Q = NaN(size(A, 1));
             R = NaN(size(A, 1), size(A, 2));
 
-            % Sizes
             n = size(A, 1);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(A, 1) == size(A, 2), "A is square", srname);
                 debug_obj.assert(numel(b) == size(A, 1), "SIZE(B) == SIZE(A, 1)", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if n <= 0 % Of course, N < 0 should never happen.
                 return
@@ -664,22 +509,16 @@ classdef linalg_mod
                 x(P) = x; % Handle the permutation.
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == size(A, 2), "SIZE(X) == SIZE(A, 2)", srname);
-                if infnan_obj.is_finite_sp(fortran.sum(abs(A), 'all') + fortran.sum(abs(b), 'all'))
+                if isfinite(fortran.sum(abs(A), 'all') + fortran.sum(abs(b), 'all'))
                     tol = ...
-                        max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                        max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                             min(0.1, ...
-                                fortran.power(consts_obj.TEN, min(8, consts_obj.MAXPOW10)) ...
-                                * consts_obj.EPS * double(n + 1)));
+                                fortran.power(10.0, min(8, consts_obj.MAXPOW10)) * eps ...
+                                * double(n + 1)));
                     debug_obj.assert(obj.p_norm(obj.matprod21(A, x) - b) ...
-                                     <= tol ...
-                                        * max([consts_obj.ONE, obj.p_norm(b), obj.p_norm(x)]), ...
+                                     <= tol * max([1.0, obj.p_norm(b), obj.p_norm(x)]), ...
                                      "A*X == B", srname);
                 end
             end
@@ -698,27 +537,18 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             B = NaN(size(A, 1));
-            % Local variables
             srname = "INV";
             P = NaN(size(A, 1), 1);
             InvP = NaN(size(A, 1), 1);
             Q = NaN(size(A, 1));
             R = NaN(size(A, 1));
 
-            % Sizes
             n = size(A, 1);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(A, 1) == size(A, 2), "A is square", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if n <= 0 % Of course, N < 0 should never happen.
                 return
@@ -727,23 +557,23 @@ classdef linalg_mod
             if obj.istril(A)
                 % This case is invoked in COBYLA.
                 R = A.'; % Take transpose to work on columns.
-                B(:) = consts_obj.ZERO;
+                B(:) = 0.0;
                 for i = 1:n
-                    B(i, i) = consts_obj.ONE / R(i, i);
+                    B(i, i) = 1.0 / R(i, i);
                     B(1:i - 1, i) = -obj.matprod21(B(1:i - 1, 1:i - 1), R(1:i - 1, i) ./ R(i, i));
                 end
                 B = B.';
             elseif obj.istriu(A)
-                B(:) = consts_obj.ZERO;
+                B(:) = 0.0;
                 for i = 1:n
-                    B(i, i) = consts_obj.ONE / A(i, i);
+                    B(i, i) = 1.0 / A(i, i);
                     B(1:i - 1, i) = -obj.matprod21(B(1:i - 1, 1:i - 1), A(1:i - 1, i) ./ A(i, i));
                 end
             else
                 % This is NOT the best algorithm for the inverse, but since the QR subroutine is available ...
                 [Q, R, P] = obj.qr(A, 'Q', Q, 'R', R, 'P', P);
                 R = R.'; % Take transpose to work on columns.
-                B(:) = consts_obj.ZERO;
+                B(:) = 0.0;
                 for i = n:-1:1
                     B(:, i) = (Q(:, i) - obj.matprod21(B(:, i + 1:n), R(i + 1:n, i))) ./ R(i, i);
                 end
@@ -751,11 +581,6 @@ classdef linalg_mod
                 B = B(:, InvP).';
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(B, 1) == n && size(B, 2) == n, "SIZE(B) == [N, N]", srname);
                 debug_obj.assert(obj.istril(B) || ~obj.istril(A), ...
@@ -763,10 +588,10 @@ classdef linalg_mod
                 debug_obj.assert(obj.istriu(B) || ~obj.istriu(A), ...
                                  "If A is upper triangular, then so is B", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(10, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(n + 1)));
+                            fortran.power(10.0, min(10, consts_obj.MAXPOW10)) * eps ...
+                            * double(n + 1)));
                 debug_obj.assert(obj.isinv(A, B, 'tol', tol), "B = A^{-1}", srname);
             end
         end
@@ -779,15 +604,10 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISINV";
 
-            % Sizes
             n = size(A, 1);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -801,12 +621,8 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if ismember('tol', ipObj.UsingDefaults)
-                tol_loc = min(1.0e-3, 100.0 * consts_obj.EPS * double(max(size(A, 1), size(A, 2))));
+                tol_loc = min(1.0e-3, 100.0 * eps * double(max(size(A, 1), size(A, 2))));
             else
                 tol_loc = tol;
             end
@@ -815,10 +631,6 @@ classdef linalg_mod
             is_inv = ...
                 all(abs(obj.matprod22(A, B) - obj.eye1(n)) <= tol_loc, 'all') ...
                 || all(abs(obj.matprod22(B, A) - obj.eye1(n)) <= tol_loc, 'all');
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -831,9 +643,6 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "QR";
             Q_loc = NaN(size(A, 1));
 
@@ -851,11 +660,9 @@ classdef linalg_mod
                 return
             end
 
-            % Sizes
             m = size(A, 1);
             n = size(A, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 if nargout >= 1 || ~ismember('Q', ipObj.UsingDefaults)
                     debug_obj.assert(size(Q, 1) == m ...
@@ -875,10 +682,6 @@ classdef linalg_mod
                     debug_obj.assert(numel(P) == n, "SIZE(P) == N", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             pivot = nargout >= 3 || ~ismember('P', ipObj.UsingDefaults);
             Q_loc(:) = obj.eye1(m);
@@ -900,7 +703,7 @@ classdef linalg_mod
                     G = obj.planerot(T(j, [j, i]).').';
                     T(j, [j, i]) = ...
                         [obj.hypotenuse(T(j, j), T(j, i)), ...
-                         consts_obj.ZERO]; %T(j, [j, i]) = [sqrt(T(j, j)**2 + T(j, i)**2), ZERO]
+                         0.0]; %T(j, [j, i]) = [sqrt(T(j, j)**2 + T(j, i)**2), ZERO]
                     T(j + 1:n, [j, i]) = obj.matprod22(T(j + 1:n, [j, i]), G);
                     Q_loc(:, [j, i]) = obj.matprod22(Q_loc(:, [j, i]), G);
                 end
@@ -913,17 +716,12 @@ classdef linalg_mod
                 R = T(:, 1:size(R, 1)).';
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(4, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(max(m, n) + 1)));
+                            fortran.power(10.0, min(4, consts_obj.MAXPOW10)) * eps ...
+                            * double(max(m, n) + 1)));
                 debug_obj.assert(obj.isorth(Q_loc, 'tol', tol), ...
                                  "The columns of Q are orthonormal", srname);
                 debug_obj.assert(obj.istril(T, 'tol', tol), "R is upper triangular", srname);
@@ -963,23 +761,14 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % A(M, N)
-            % B(M)
-            % Q(M, :), SIZE(Q, 2) = M or MIN(M, N)
-            % Rdiag(MIN(M, N))
-            % Outputs
             x = NaN(size(A, 2), 1);
-            % Local variables
             srname = "LSQR_RDIAG";
             P = NaN(size(A, 2), 1);
             Q_loc = NaN(size(A, 1), min(size(A, 1), size(A, 2)));
 
-            % Sizes
             m = size(A, 1);
             n = size(A, 2);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'Q', NaN);
             addParameter(ipObj, 'Rdiag', NaN);
@@ -993,10 +782,10 @@ classdef linalg_mod
                                      && (size(Q, 2) == m || size(Q, 2) == min(m, n)), ...
                                      "SIZE(Q) == [M, N] .or. SIZE(Q) == [M, MIN(M, N)]", srname);
                     tol = ...
-                        max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
+                        max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
                             min(0.1, ...
-                                fortran.power(consts_obj.TEN, min(6, consts_obj.MAXPOW10)) ...
-                                * consts_obj.EPS * double(max(m, n) + 1)));
+                                fortran.power(10.0, min(6, consts_obj.MAXPOW10)) * eps ...
+                                * double(max(m, n) + 1)));
                     debug_obj.assert(obj.isorth(Q, 'tol', tol), ...
                                      "The columns of Q are orthogonal", srname);
                 end
@@ -1007,10 +796,6 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if n <= 0 % Of course, N < 0 should never happen.
                 return
             end
@@ -1018,14 +803,12 @@ classdef linalg_mod
             if ismember('Q', ipObj.UsingDefaults)
                 [Q_loc, ~, P] = obj.qr(A, 'Q', Q_loc, 'P', P);
                 Rdiag_loc = arrayfun(@(i) obj.inprod(Q_loc(:, i), A(:, P(i))), (1:min(m, n))');
-                %%MATLAB: Rdiag_loc = sum(Q_loc(:, 1:min(m,n)) .* A(:, P(1:min(m,n))), 1); % Row vector
                 rank = max([0; obj.trueloc(abs(Rdiag_loc) > 0)], [], 'all');
                 pivot = true;
             else
                 Q_loc = Q(:, 1:size(Q_loc, 2));
                 if ismember('Rdiag', ipObj.UsingDefaults)
                     Rdiag_loc = arrayfun(@(i) obj.inprod(Q_loc(:, i), A(:, i)), (1:min(m, n))');
-                    %%MATLAB: Rdiag_loc = sum(Q_loc(:, 1:min(m,n)) .* A(:, 1:min(m,n)), 1); % Row vector
                 else
                     Rdiag_loc = Rdiag;
                 end
@@ -1033,7 +816,7 @@ classdef linalg_mod
                 pivot = false;
             end
 
-            x(:) = consts_obj.ZERO;
+            x(:) = 0.0;
             y = b; % Local copy of B; B is INTENT(IN) and should not be modified.
 
             for i = rank:-1:1
@@ -1047,16 +830,12 @@ classdef linalg_mod
                 yq = obj.inprod(y, Q_loc(:, i));
                 yqa = obj.inprod(abs(y), abs(Q_loc(:, i)));
                 if obj.isminor0(yq, yqa)
-                    x(j) = consts_obj.ZERO;
+                    x(j) = 0.0;
                 else
                     x(j) = yq / Rdiag_loc(i);
                     y = y - x(j) * A(:, j);
                 end
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
 
             %% Postconditions
             %if (DEBUGGING) then
@@ -1077,38 +856,26 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % B(M)
-            % Q(M, N)
-            % R(N, N)
-            % Outputs
             x = NaN(size(R, 2), 1);
-            % Local variables
             srname = "LSQR_RFULL";
 
-            % Sizes
             m = size(Q, 1);
             n = size(R, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(m >= n && n >= 0, "M >= N >= 0", srname);
                 debug_obj.assert(numel(b) == m, "SIZE(B) == M", srname);
                 debug_obj.assert(size(Q, 1) == m && size(Q, 2) == n, "SIZE(Q) == [M, N]", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(6, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(m + 1)));
+                            fortran.power(10.0, min(6, consts_obj.MAXPOW10)) * eps ...
+                            * double(m + 1)));
                 debug_obj.assert(obj.isorth(Q, 'tol', tol), "The columns of Q are orthogonal", ...
                                  srname);
                 debug_obj.assert(size(R, 1) == n && size(R, 2) == n, "SIZE(R) == [N, N]", srname);
                 debug_obj.assert(obj.istriu(R), "R is upper triangular", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if n <= 0 % Of course, N < 0 should never happen.
                 return
@@ -1127,10 +894,6 @@ classdef linalg_mod
             % %    x(i) = (inprod(Q(:, i), b) - inprod(R(i, i + 1:n), x(i + 1:n))) / R(i, i)
             % %end do
             %--------------------------------------------------------------------------------------------------%
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -1144,14 +907,7 @@ classdef linalg_mod
             debug_obj = prima_mat.common.debug_mod();
             memory_obj = prima_mat.common.memory_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "DIAG";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             ipObj = inputParser();
             addParameter(ipObj, 'k', 0);
@@ -1167,11 +923,6 @@ classdef linalg_mod
                 D = arrayfun(@(i) A(i - k_loc, i), (1:dlen)');
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(D) == dlen, "SIZE(D) == DLEN", srname);
             end
@@ -1185,14 +936,9 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISBANDED";
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -1205,16 +951,12 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            tol_loc = consts_obj.ZERO;
+            tol_loc = 0.0;
             if ~ismember('tol', ipObj.UsingDefaults)
                 tol_loc = max(tol, tol * max(abs(A), [], 'all'));
             end
-            if infnan_obj.is_nan_sp(tol_loc)
-                tol_loc = consts_obj.ZERO;
+            if isnan(tol_loc)
+                tol_loc = 0.0;
             end
 
             m = size(A, 1);
@@ -1229,10 +971,6 @@ classdef linalg_mod
                     break
                 end
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -1243,12 +981,8 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISTRIL";
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -1259,21 +993,13 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if ismember('tol', ipObj.UsingDefaults)
-                tol_loc = consts_obj.ZERO;
+                tol_loc = 0.0;
             else
                 tol_loc = tol;
             end
             width = max(0, size(A, 1) - 1);
             is_tril = obj.isbanded(A, width, 0, 'tol', tol_loc);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -1284,12 +1010,8 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISTRIU";
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -1300,21 +1022,13 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if ismember('tol', ipObj.UsingDefaults)
-                tol_loc = consts_obj.ZERO;
+                tol_loc = 0.0;
             else
                 tol_loc = tol;
             end
             width = max(0, size(A, 2) - 1);
             is_triu = obj.isbanded(A, 0, width, 'tol', tol_loc);
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -1324,14 +1038,9 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISORTH";
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -1341,10 +1050,6 @@ classdef linalg_mod
                     debug_obj.assert(tol >= 0, "TOL >= 0", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             tol_loc = consts_obj.ORTHTOL_DFT;
             if ~ismember('tol', ipObj.UsingDefaults)
@@ -1360,17 +1065,13 @@ classdef linalg_mod
             is_orth = true;
             if n > size(A, 1)
                 is_orth = false;
-            elseif any(infnan_obj.is_nan_sp(A), 'all')
+            elseif any(isnan(A), 'all')
                 is_orth = false;
-            elseif consts_obj.ORTHTOL_DFT < consts_obj.REALMAX
+            elseif consts_obj.ORTHTOL_DFT < realmax
                 is_orth = ...
                     all(abs(obj.matprod22(A.', A) - obj.eye1(n)) ...
                         <= max(tol_loc, tol_loc * max(abs(A), [], 'all')), 'all');
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -1380,33 +1081,22 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
             y = NaN(size(x));
-            % Local variables
             srname = "PROJECT1";
             u = NaN(size(v));
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == numel(v), "SIZE(X) == SIZE(V)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if all(abs(x) <= 0, 'all') || all(abs(v) <= 0, 'all')
-                y(:) = consts_obj.ZERO;
-            elseif any(infnan_obj.is_nan_sp(x), 'all') || any(infnan_obj.is_nan_sp(v), 'all')
+                y(:) = 0.0;
+            elseif any(isnan(x), 'all') || any(isnan(v), 'all')
                 y(:) = fortran.sum(x, 'all') + fortran.sum(v, 'all'); % Set Y to NaN
-            elseif any(infnan_obj.is_inf_sp(v), 'all')
-                u(:) = consts_obj.ZERO;
-                u(obj.trueloc(infnan_obj.is_inf_sp(v))) = ...
-                    fortran.sign(consts_obj.ONE, v(obj.trueloc(infnan_obj.is_inf_sp(v))));
-                %%MATLAB: u = 0; u(isinf(v)) = sign(v(isinf(v)))
+            elseif any(isinf(v), 'all')
+                u(:) = 0.0;
+                u(obj.trueloc(isinf(v))) = fortran.sign(1.0, v(obj.trueloc(isinf(v))));
                 u = u ./ obj.p_norm(u);
                 y(:) = obj.inprod(x, u) * u;
             else
@@ -1414,22 +1104,14 @@ classdef linalg_mod
                 y(:) = obj.inprod(x, u) * u;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                if infnan_obj.is_finite_sp(obj.p_norm(x)) && infnan_obj.is_finite_sp(obj.p_norm(v))
+                if isfinite(obj.p_norm(x)) && isfinite(obj.p_norm(v))
                     tol = ...
-                        max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
-                            min(0.1, ...
-                                fortran.power(consts_obj.TEN, min(6, consts_obj.MAXPOW10)) ...
-                                * consts_obj.EPS));
-                    debug_obj.assert(obj.p_norm(y) <= (consts_obj.ONE + tol) * obj.p_norm(x), ...
+                        max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
+                            min(0.1, fortran.power(10.0, min(6, consts_obj.MAXPOW10)) * eps));
+                    debug_obj.assert(obj.p_norm(y) <= (1.0 + tol) * obj.p_norm(x), ...
                                      "NORM(Y) <= NORM(X)", srname);
-                    debug_obj.assert(obj.p_norm(x - y) ...
-                                     <= (consts_obj.ONE + tol) * obj.p_norm(x), ...
+                    debug_obj.assert(obj.p_norm(x - y) <= (1.0 + tol) * obj.p_norm(x), ...
                                      "NORM(X - Y) <= NORM(X)", srname);
                     % The following test may not be passed.
                     debug_obj.assert(abs(obj.inprod(x - y, v)) ...
@@ -1449,37 +1131,27 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
             y = NaN(size(x));
-            % Local variables
             srname = "PROJECT2";
             U = NaN(size(V, 1), min(size(V, 1), size(V, 2)));
             V_loc = NaN(size(V, 1), size(V, 2));
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == size(V, 1), "SIZE(X) == SIZE(V, 1)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if size(V, 2) == 1
                 y = obj.project1(x, V(:, 1));
             elseif all(abs(x) <= 0, 'all') || all(abs(V) <= 0, 'all')
-                y(:) = consts_obj.ZERO;
-            elseif any(infnan_obj.is_nan_sp(x), 'all') || any(infnan_obj.is_nan_sp(V), 'all')
+                y(:) = 0.0;
+            elseif any(isnan(x), 'all') || any(isnan(V), 'all')
                 y(:) = fortran.sum(x, 'all') + fortran.sum(V, 'all'); % Set Y to NaN
-            elseif any(infnan_obj.is_inf_sp(V), 'all')
-                mask00 = infnan_obj.is_inf_sp(V);
+            elseif any(isinf(V), 'all')
+                mask00 = isinf(V);
                 mask01 = ~mask00;
-                V_loc(mask00) = fortran.sign(consts_obj.ONE, V(mask00));
-                V_loc(mask01) = consts_obj.ZERO;
-                %%MATLAB: V_loc = 0; V_loc(isinf(V)) = sign(V);
+                V_loc(mask00) = fortran.sign(1.0, V(mask00));
+                V_loc(mask01) = 0.0;
                 U = obj.qr(V_loc, 'Q', U);
                 y(:) = obj.matprod21(U, obj.matprod12(x, U));
             else
@@ -1487,23 +1159,14 @@ classdef linalg_mod
                 y(:) = obj.matprod21(U, obj.matprod12(x, U));
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                if infnan_obj.is_finite_sp(obj.p_norm(x)) ...
-                   && infnan_obj.is_finite_sp(fortran.sum(fortran.power(V, 2), 'all'))
+                if isfinite(obj.p_norm(x)) && isfinite(fortran.sum(fortran.power(V, 2), 'all'))
                     tol = ...
-                        max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
-                            min(0.1, ...
-                                fortran.power(consts_obj.TEN, min(6, consts_obj.MAXPOW10)) ...
-                                * consts_obj.EPS));
-                    debug_obj.assert(obj.p_norm(y) <= (consts_obj.ONE + tol) * obj.p_norm(x), ...
+                        max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
+                            min(0.1, fortran.power(10.0, min(6, consts_obj.MAXPOW10)) * eps));
+                    debug_obj.assert(obj.p_norm(y) <= (1.0 + tol) * obj.p_norm(x), ...
                                      "NORM(Y) <= NORM(X)", srname);
-                    debug_obj.assert(obj.p_norm(x - y) ...
-                                     <= (consts_obj.ONE + tol) * obj.p_norm(x), ...
+                    debug_obj.assert(obj.p_norm(x - y) <= (1.0 + tol) * obj.p_norm(x), ...
                                      "NORM(X - Y) <= NORM(X)", srname);
                     % The following test may not be passed.
                     debug_obj.assert(obj.p_norm(obj.matprod12(x - y, V)) ...
@@ -1524,46 +1187,31 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "HYPOTENUSE";
             y = NaN(2, 1);
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            if ~infnan_obj.is_finite_sp(x1)
+            if ~isfinite(x1)
                 r = abs(x1);
-            elseif ~infnan_obj.is_finite_sp(x2)
+            elseif ~isfinite(x2)
                 r = abs(x2);
             else
                 y(:) = abs([x1, x2]);
                 y(:) = [min(y), max(y)];
-                if y(1) > fortran.sqrt(consts_obj.REALMIN) ...
-                   && y(2) < fortran.sqrt(consts_obj.REALMAX / 2.1)
+                if y(1) > fortran.sqrt(realmin) && y(2) < fortran.sqrt(realmax / 2.1)
                     r = fortran.sqrt(fortran.sum(fortran.power(y, 2), 'all'));
                 elseif y(2) > 0
-                    r = y(2) * fortran.sqrt(fortran.power(y(1) / y(2), 2) + consts_obj.ONE);
+                    r = y(2) * fortran.sqrt(fortran.power(y(1) / y(2), 2) + 1.0);
                 else
-                    r = consts_obj.ZERO;
+                    r = 0.0;
                 end
                 % Without the following line, R > Y(1) + Y(2) or R < Y(2) may happen due to rounding errors.
                 r = min(fortran.sum(y, 'all'), max(y(2), r));
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                if infnan_obj.is_nan_sp(x1) || infnan_obj.is_nan_sp(x2)
-                    debug_obj.assert(infnan_obj.is_nan_sp(r), "R is NaN if X1 or X2 is NaN", ...
-                                     srname);
+                if isnan(x1) || isnan(x2)
+                    debug_obj.assert(isnan(r), "R is NaN if X1 or X2 is NaN", srname);
                 else
                     debug_obj.assert(r >= abs(x1) && r >= abs(x2) && r <= abs(x1) + abs(x2), ...
                                      "MAX{ABS(X1), ABS(X2)} <= R <= ABS(X1) + ABS(X2)", srname);
@@ -1586,56 +1234,46 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "PLANEROT";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == 2, "SIZE(X) == 2", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             % Define C = X(1) / R and S = X(2) / R with R = HYPOT(X(1), X(2)). Handle Inf/NaN, over/underflow.
-            if any(infnan_obj.is_nan_sp(x), 'all')
+            if any(isnan(x), 'all')
                 % In this case, MATLAB sets G to NaN(2, 2). We refrain from doing so to keep G orthogonal.
-                c = consts_obj.ONE;
-                s = consts_obj.ZERO;
-            elseif all(infnan_obj.is_inf_sp(x), 'all')
+                c = 1.0;
+                s = 0.0;
+            elseif all(isinf(x), 'all')
                 % In this case, MATLAB sets G to NaN(2, 2). We refrain from doing so to keep G orthogonal.
                 c = fortran.sign(1 / fortran.sqrt(2.0), x(1));
                 s = fortran.sign(1 / fortran.sqrt(2.0), x(2));
             elseif abs(x(1)) <= 0 && abs(x(2)) <= 0 % X(1) == 0 == X(2).
-                c = consts_obj.ONE;
-                s = consts_obj.ZERO;
-            elseif abs(x(2)) <= consts_obj.EPS * abs(x(1))
+                c = 1.0;
+                s = 0.0;
+            elseif abs(x(2)) <= eps * abs(x(1))
                 % N.B.:
                 % 0. With <= instead of <, this case covers X(1) == 0 == X(2), which is treated above separately
                 % to avoid the confusing SIGN(., 0) (see 1).
                 % 1. SIGN(A, 0) = ABS(A) in Fortran but sign(0) = 0 in MATLAB, Python, Julia, and R!
                 % 2. Taking SIGN(X(1)) into account ensures the continuity of G with respect to X except at 0.
-                c = fortran.sign(consts_obj.ONE, x(1)); %%MATLAB: c = sign(x(1))
-                s = consts_obj.ZERO;
-            elseif abs(x(1)) <= consts_obj.EPS * abs(x(2))
+                c = fortran.sign(1.0, x(1));
+                s = 0.0;
+            elseif abs(x(1)) <= eps * abs(x(2))
                 % N.B.: SIGN(A, X) = ABS(A) * sign of X /= A * sign of X ! Therefore, it is WRONG to define G
                 % as SIGN(RESHAPE([ZERO, -ONE, ONE, ZERO], [2, 2]), X(2)). This mistake was committed on
                 % 20211206 and took a whole day to debug! NEVER use SIGN on arrays unless you are really sure.
-                c = consts_obj.ZERO;
-                s = fortran.sign(consts_obj.ONE, x(2)); %%MATLAB: s = sign(x(2))
+                c = 0.0;
+                s = fortran.sign(1.0, x(2));
             else
                 % Here is the normal case. It implements the Givens rotation in a stable & continuous way as in:
                 % Bindel, D., Demmel, J., Kahan, W., and Marques, O. (2002). On computing Givens rotations
                 % reliably and efficiently. ACM Transactions on Mathematical Software (TOMS), 28(2), 206-238.
                 % N.B.: 1. Modern compilers compute SQRT(REALMIN) and SQRT(REALMAX/2.1) at compilation time.
                 % 2. The direct calculation without involving T and U seems to work better; use it if possible.
-                if all(abs(x) > fortran.sqrt(consts_obj.REALMIN) ...
-                       & abs(x) < fortran.sqrt(consts_obj.REALMAX / 2.1), 'all')
+                if all(abs(x) > fortran.sqrt(realmin) & abs(x) < fortran.sqrt(realmax / 2.1), 'all')
                     % Do NOT use HYPOTENUSE here; the best implementation for one may be suboptimal for the other
                     r = obj.p_norm(x);
                     c = x(1) / r;
@@ -1643,47 +1281,40 @@ classdef linalg_mod
                 elseif abs(x(1)) > abs(x(2))
                     t = x(2) / x(1);
                     u = ...
-                        max([consts_obj.ONE, abs(t), ...
-                             fortran.sqrt(consts_obj.ONE ...
+                        max([1.0, abs(t), ...
+                             fortran.sqrt(1.0 ...
                                           + fortran.power(t, ...
                                                           2))]); % MAXVAL: precaution against rounding error.
-                    u = fortran.sign(u, x(1)); %%MATLAB: u = sign(x(1))*sqrt(ONE + t**2)
-                    c = consts_obj.ONE / u;
+                    u = fortran.sign(u, x(1));
+                    c = 1.0 / u;
                     s = t / u;
                 else
                     t = x(1) / x(2);
                     u = ...
-                        max([consts_obj.ONE, abs(t), ...
-                             fortran.sqrt(consts_obj.ONE ...
+                        max([1.0, abs(t), ...
+                             fortran.sqrt(1.0 ...
                                           + fortran.power(t, ...
                                                           2))]); % MAXVAL: precaution against rounding error.
-                    u = fortran.sign(u, x(2)); %%MATLAB: u = sign(x(2))*sqrt(ONE + t**2)
+                    u = fortran.sign(u, x(2));
                     c = t / u;
-                    s = consts_obj.ONE / u;
+                    s = 1.0 / u;
                 end
             end
 
-            G = reshape([c, -s, s, c], [2, 2]); %%MATLAB: G = [c, s; -s, c]
+            G = reshape([c, -s, s, c], [2, 2]);
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(G, 1) == 2 && size(G, 2) == 2, "SIZE(G) == [2, 2]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(G), 'all'), "G is finite", srname);
+                debug_obj.assert(all(isfinite(G), 'all'), "G is finite", srname);
                 debug_obj.assert(abs(G(1, 1) - G(2, 2)) + abs(G(1, 2) + G(2, 1)) <= 0, ...
                                  "G(1,1) == G(2,2), G(1,2) = -G(2,1)", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
-                        min(0.1, ...
-                            fortran.power(10.0, min(6, consts_obj.MAXPOW10)) * consts_obj.EPS));
+                    max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
+                        min(0.1, fortran.power(10.0, min(6, consts_obj.MAXPOW10)) * eps));
                 debug_obj.assert(obj.isorth(G, 'tol', tol), "G is orthonormal", srname);
-                if all(infnan_obj.is_finite_sp(x) ...
-                       & abs(x) < fortran.sqrt(consts_obj.REALMAX / 2.1), 'all')
+                if all(isfinite(x) & abs(x) < fortran.sqrt(realmax / 2.1), 'all')
                     r = obj.p_norm(x);
-                    debug_obj.assert(max(abs(obj.matprod21(G, x) - [r, consts_obj.ZERO].')) ...
+                    debug_obj.assert(max(abs(obj.matprod21(G, x) - [r, 0.0].')) ...
                                      <= max(tol, tol * r), "G * X = [||X||, 0]", srname);
                 end
             end
@@ -1699,18 +1330,11 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % In-outputs
-            % Local variables
             srname = "SYMMETRIZE";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(A, 1) == size(A, 2), "A is square", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % A is symmetrized by copying A(LOWER_TRI) to A(UPPER_TRI).
             % N.B.: The following assumes that A(LOWER_TRI) has been properly defined.
@@ -1718,11 +1342,6 @@ classdef linalg_mod
                 A(1:j - 1, j) = A(j, 1:j - 1);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(obj.issymmetric(A), "A is symmetrized", srname);
             end
@@ -1737,25 +1356,12 @@ classdef linalg_mod
             % computer rounding errors according to REF.
             % Larger SENSITIVITY means the function is more strict/precise, the value TENTH being due to Powell.
             %--------------------------------------------------------------------------------------------------%
-            consts_obj = prima_mat.common.consts_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
-            sensitivity = consts_obj.TENTH;
-
-            %====================%
-            % Calculation starts %
-            %====================%
+            sensitivity = 0.1;
 
             refa = abs(ref) + sensitivity * abs(x);
-            refb = abs(ref) + consts_obj.TWO * sensitivity * abs(x);
+            refb = abs(ref) + 2.0 * sensitivity * abs(x);
             is_minor = abs(ref) >= refa || refa >= refb;
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
         end
 
 
@@ -1766,27 +1372,14 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISMINOR1";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == numel(ref), "SIZE(X) == SIZE(REF)", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             is_minor = arrayfun(@(i) obj.isminor0(x(i), ref(i)), (1:numel(x))');
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(is_minor) == numel(x), "SIZE(IS_MINOR) == SIZE(X)", srname);
             end
@@ -1799,14 +1392,9 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "ISSYMMETRIC";
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -1816,10 +1404,6 @@ classdef linalg_mod
                     debug_obj.assert(tol >= 0, "TOL >= 0", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             tol_loc = consts_obj.SYMTOL_DFT;
             if ~ismember('tol', ipObj.UsingDefaults)
@@ -1845,15 +1429,11 @@ classdef linalg_mod
             is_symmetric = true;
             if size(A, 1) ~= size(A, 2)
                 is_symmetric = false;
-            elseif consts_obj.SYMTOL_DFT < 0.9 * consts_obj.REALMAX
+            elseif consts_obj.SYMTOL_DFT < 0.9 * realmax
                 is_symmetric = ...
-                    ~any(abs(A - A.') > tol_loc * max(max(abs(A), [], 'all'), consts_obj.ONE), ...
-                         'all') && all(infnan_obj.is_nan_sp(A) == infnan_obj.is_nan_sp(A.'), 'all');
+                    ~any(abs(A - A.') > tol_loc * max(max(abs(A), [], 'all'), 1.0), 'all') ...
+                    && all(isnan(A) == isnan(A.'), 'all');
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -1863,14 +1443,9 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "P_NORM";
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'p', NaN);
             parse(ipObj, varargin{:});
@@ -1879,37 +1454,33 @@ classdef linalg_mod
                 debug_obj.validate(p >= 0, "P >= 0", srname);
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if ismember('p', ipObj.UsingDefaults)
-                p_loc = consts_obj.TWO;
+                p_loc = 2.0;
             else
                 p_loc = p;
             end
 
             % If SIZE(X) = 0, then MAXVAL(ABS(X)) = -HUGE(X); since we handle such a case individually,
             % it is OK to write MAXVAL(ABS(X)) below, but we append 0 for robustness.
-            maxabs = max([abs(x); consts_obj.ZERO], [], 'all');
+            maxabs = max([abs(x); 0.0], [], 'all');
 
             if numel(x) == 0
-                y = consts_obj.ZERO;
-            elseif p_loc <= 0 && ~any(infnan_obj.is_nan_sp(x), 'all')
+                y = 0.0;
+            elseif p_loc <= 0 && ~any(isnan(x), 'all')
                 y = double(nnz(abs(x) > 0));
-            elseif ~all(infnan_obj.is_finite_sp(x), 'all')
+            elseif ~all(isfinite(x), 'all')
                 % If X contains NaN, then Y is NaN. Otherwise, Y is Inf when X contains +/-Inf unless P = 0.
                 y = fortran.sum(abs(x), 'all');
             elseif maxabs <= 0
                 % If MAXABS is zero, then Y is zero. Note that we do this only when X does not contain NaN.
                 % Otherwise, MAXABS = 0 does not necessarily guarantee that X is all zero.
-                y = consts_obj.ZERO;
+                y = 0.0;
             else % Now P > 0 and X is a finite-valued nonzero vector, as we have handled the other cases above.
-                if infnan_obj.is_posinf_sp(p_loc)
+                if p_loc == Inf
                     y = maxabs;
-                elseif abs(p_loc - consts_obj.ONE) <= 0
+                elseif abs(p_loc - 1.0) <= 0
                     y = fortran.sum(abs(x), 'all');
-                elseif abs(p_loc - consts_obj.TWO) <= 0
+                elseif abs(p_loc - 2.0) <= 0
                     % N.B.: We may use the intrinsic NORM2. Here, we use the following naive implementation
                     % to get full control on the computation in a way similar to MATPROD and INPROD.
 
@@ -1933,15 +1504,13 @@ classdef linalg_mod
 
                     y = fortran.sqrt(fortran.sum(fortran.power(x, 2), 'all'));
                     % The following code handles over/underflow naively.
-                    if infnan_obj.is_posinf_sp(y) || y <= 0
+                    if y == Inf || y <= 0
                         scalmin = ...
-                            fortran.power(double(radix(consts_obj.ZERO)), ...
-                                          max(minexponent(consts_obj.ZERO) - 1, ...
-                                              1 - maxexponent(consts_obj.ZERO)));
+                            fortran.power(double(radix(0.0)), ...
+                                          max(minexponent(0.0) - 1, 1 - maxexponent(0.0)));
                         scalmax = ...
-                            fortran.power(double(radix(consts_obj.ZERO)), ...
-                                          min(maxexponent(consts_obj.ZERO) - 1, ...
-                                              1 - minexponent(consts_obj.ZERO)));
+                            fortran.power(double(radix(0.0)), ...
+                                          min(maxexponent(0.0) - 1, 1 - minexponent(0.0)));
                         scaling = min(max(maxabs, scalmin), scalmax);
                         y = ...
                             scaling ...
@@ -1950,38 +1519,31 @@ classdef linalg_mod
                 else
                     y = ...
                         fortran.power(fortran.sum(fortran.power(abs(x), p_loc), 'all'), ...
-                                      consts_obj.ONE / p_loc);
+                                      1.0 / p_loc);
                     % The following code handles over/underflow naively.
-                    if infnan_obj.is_posinf_sp(y) || y <= 0
+                    if y == Inf || y <= 0
                         scalmin = ...
-                            fortran.power(double(radix(consts_obj.ZERO)), ...
-                                          max(minexponent(consts_obj.ZERO) - 1, ...
-                                              1 - maxexponent(consts_obj.ZERO)));
+                            fortran.power(double(radix(0.0)), ...
+                                          max(minexponent(0.0) - 1, 1 - maxexponent(0.0)));
                         scalmax = ...
-                            fortran.power(double(radix(consts_obj.ZERO)), ...
-                                          min(maxexponent(consts_obj.ZERO) - 1, ...
-                                              1 - minexponent(consts_obj.ZERO)));
+                            fortran.power(double(radix(0.0)), ...
+                                          min(maxexponent(0.0) - 1, 1 - minexponent(0.0)));
                         scaling = min(max(maxabs, scalmin), scalmax);
                         y = ...
                             scaling ...
                             * fortran.power(fortran.sum(fortran.power(abs(x ./ scaling), p_loc), ...
-                                                        'all'), consts_obj.ONE / p_loc);
+                                                        'all'), 1.0 / p_loc);
                     end
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
             if consts_obj.DEBUGGING
-                debug_obj.assert(y >= 0 || any(infnan_obj.is_nan_sp(x), 'all'), ...
-                                 "Y >= 0 unless X contains NaN", srname);
-                debug_obj.assert(infnan_obj.is_nan_sp(y) == any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(y >= 0 || any(isnan(x), 'all'), "Y >= 0 unless X contains NaN", ...
+                                 srname);
+                debug_obj.assert(isnan(y) == any(isnan(x), 'all'), ...
                                  "Y is NaN if and only if X contains NaN", srname);
                 % Even with scaling, Y may still be 0 if all entries of X are zero or subnormal.
-                debug_obj.assert(y > 0 || any(infnan_obj.is_nan_sp(x), 'all') ...
-                                 || all(abs(x) < consts_obj.REALMIN, 'all'), ...
+                debug_obj.assert(y > 0 || any(isnan(x), 'all') || all(abs(x) < realmin, 'all'), ...
                                  "Y > 0 unless X contains NaN or all its entries are below REALMIN", ...
                                  srname);
             end
@@ -1992,28 +1554,19 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             % This function calculates named norms of a vector X.
             %--------------------------------------------------------------------------------------------------%
-            consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "NAMED_NORM_VEC";
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             if numel(x) == 0
-                y = consts_obj.ZERO;
-            elseif ~all(infnan_obj.is_finite_sp(x), 'all')
+                y = 0.0;
+            elseif ~all(isfinite(x), 'all')
                 % If X contains NaN, then Y is NaN. Otherwise, Y is Inf when X contains +/-Inf.
                 y = fortran.sum(abs(x), 'all');
             elseif ~any(abs(x) > 0, 'all')
                 % The following is incorrect without checking the last case, as X may be all NaN.
-                y = consts_obj.ZERO;
+                y = 0.0;
             else
                 switch string_obj.lower(string_obj.strip(nname))
                 case "fro"
@@ -2021,7 +1574,7 @@ classdef linalg_mod
                 case "inf"
                     % If SIZE(X) = 0, then MAXVAL(ABS(X)) = -HUGE(X); since we have handled such a case in the
                     % above, it is OK to write Y = MAXVAL(ABS(X)) below, but we append a 0 for robustness.
-                    y = max([abs(x); consts_obj.ZERO], [], 'all');
+                    y = max([abs(x); 0.0], [], 'all');
                 otherwise
                     debug_obj.warning(srname, ...
                                       "Unknown name of norm: " + string_obj.strip(nname) ...
@@ -2029,40 +1582,27 @@ classdef linalg_mod
                     y = obj.p_norm(x); % 2-norm, which is the default case of P_NORM.
                 end
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
         function y = named_norm_mat(~, x, nname)
             %--------------------------------------------------------------------------------------------------%
             % This function calculates named norms of a vector X.
             %--------------------------------------------------------------------------------------------------%
-            consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "NAMED_NORM_MAT";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % N.B.: Ideally, we should also do a scaling similar to that in P_NORM to avoid over/underflow.
 
             if size(x, 1) * size(x, 2) == 0
-                y = consts_obj.ZERO;
-            elseif ~all(infnan_obj.is_finite_sp(x), 'all')
+                y = 0.0;
+            elseif ~all(isfinite(x), 'all')
                 % If X contains NaN, then Y is NaN. Otherwise, Y is Inf when X contains +/-Inf.
                 y = fortran.sum(abs(x), 'all');
             elseif ~any(abs(x) > 0, 'all')
                 % The following is incorrect without checking the last case, as X may be all NaN.
-                y = consts_obj.ZERO;
+                y = 0.0;
             else
                 switch string_obj.lower(string_obj.strip(nname))
                 case "fro"
@@ -2071,7 +1611,7 @@ classdef linalg_mod
                     % If SIZE(X) = 0, then MAXVAL(SUM(ABS(X), DIM=2)) = -HUGE(X); since we have handled such a
                     % case in the above, it is OK to write Y = MAXVAL(SUM(ABS(X), DIM=2)) below, but we append
                     % a 0 for robustness.
-                    y = max([fortran.sum(abs(x), 2); consts_obj.ZERO], [], 'all');
+                    y = max([fortran.sum(abs(x), 2); 0.0], [], 'all');
                 otherwise
                     debug_obj.warning(srname, ...
                                       "Unknown name of norm: " + string_obj.strip(nname) ...
@@ -2079,10 +1619,6 @@ classdef linalg_mod
                     y = fortran.sqrt(fortran.sum(fortran.power(x, 2), 'all'));
                 end
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -2093,15 +1629,8 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "SORT_I1";
 
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             ascending = true;
             ipObj = inputParser();
@@ -2127,11 +1656,6 @@ classdef linalg_mod
                 n = newn;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 if ascending
                     debug_obj.assert(all(y(1:n - 1) <= y(2:n), 'all'), "Y is ascending", srname);
@@ -2149,14 +1673,7 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "SORT_I2";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             dim_loc = 1;
             ipObj = inputParser();
@@ -2185,11 +1702,6 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 if dim_loc == 1
                     n = size(y, 1);
@@ -2219,8 +1731,6 @@ classdef linalg_mod
             % LOGICAL_TO_INT(.TRUE.) = 1, LOGICAL_TO_INT(.FALSE.) = 0
             %--------------------------------------------------------------------------------------------------%
 
-            % Inputs
-            % Outputs
 
             y = fortran.merge('tsource', 1, 'fsource', 0, 'mask', x);
         end
@@ -2241,15 +1751,8 @@ classdef linalg_mod
             debug_obj = prima_mat.common.debug_mod();
             memory_obj = prima_mat.common.memory_mod();
 
-            % Inputs
-            % Outputs
             % INTEGER(IK) :: LOC(COUNT(X)) does not work with Absoft 22.0
-            % Local variables
             srname = "TRUELOC";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             memory_obj.alloc_ivector(nnz(x)); % Removable in F03.
             n = numel(x);
@@ -2259,11 +1762,6 @@ classdef linalg_mod
                                                              & true(size(source_array))), [], ...
                                                 1), obj.linspace_i(1, n, n), x);
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(all(loc >= 1 & loc <= n, 'all'), "1 <= LOC <= N", srname);
                 debug_obj.assert(numel(loc) == nnz(x), "SIZE(LOC) == COUNT(X)", srname);
@@ -2282,24 +1780,12 @@ classdef linalg_mod
             debug_obj = prima_mat.common.debug_mod();
             memory_obj = prima_mat.common.memory_mod();
 
-            % Inputs
-            % Outputs
             % INTEGER(IK) :: LOC(COUNT(.NOT.X)) does not work with Absoft 22.0
-            % Local variables
             srname = "FALSELOC";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             memory_obj.alloc_ivector(nnz(~x)); % Removable in F03.
             loc = obj.trueloc(~x);
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(all(loc >= 1 & loc <= numel(x), 'all'), "1 <= LOC <= N", srname);
                 debug_obj.assert(numel(loc) == numel(x) - nnz(x), ...
@@ -2323,37 +1809,20 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "MINIMUM1";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             %y = merge(tsource=sum(x), fsource=minval(x), mask=any(is_nan(x)))
             nan_test = ...
                 fortran.sum(abs(x), ...
                             'all'); % 1. Assume: X has NaN iff NAN_TEST = NaN. 2. Avoid enormous calls to IS_NAN
-            y = ...
-                fortran.merge('tsource', nan_test, 'fsource', min(x), ...
-                              'mask', infnan_obj.is_nan_sp(nan_test));
+            y = fortran.merge('tsource', nan_test, 'fsource', min(x), 'mask', isnan(nan_test));
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(~any(x < y, 'all'), "No entry of X is smaller than Y", srname);
-                debug_obj.assert(~infnan_obj.is_nan_sp(y) ...
-                                 || any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(~isnan(y) || any(isnan(x), 'all'), ...
                                  "Y is not NaN unless X contains NaN", srname);
-                debug_obj.assert(infnan_obj.is_nan_sp(y) ...
-                                 || ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(isnan(y) || ~any(isnan(x), 'all'), ...
                                  "Y is NaN if X contains NaN", srname);
             end
         end
@@ -2370,16 +1839,8 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "MINIMUM2";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             %y = merge(tsource=sum(x), fsource=minval(x), mask=any(is_nan(x)))
             nan_test = ...
@@ -2387,20 +1848,13 @@ classdef linalg_mod
                             'all'); % 1. Assume: X has NaN iff NAN_TEST = NaN. 2. Avoid enormous calls to IS_NAN
             y = ...
                 fortran.merge('tsource', nan_test, 'fsource', min(x, [], 'all'), ...
-                              'mask', infnan_obj.is_nan_sp(nan_test));
+                              'mask', isnan(nan_test));
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(~any(x < y, 'all'), "No entry of X is smaller than Y", srname);
-                debug_obj.assert(~infnan_obj.is_nan_sp(y) ...
-                                 || any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(~isnan(y) || any(isnan(x), 'all'), ...
                                  "Y is not NaN unless X contains NaN", srname);
-                debug_obj.assert(infnan_obj.is_nan_sp(y) ...
-                                 || ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(isnan(y) || ~any(isnan(x), 'all'), ...
                                  "Y is NaN if X contains NaN", srname);
             end
         end
@@ -2418,37 +1872,20 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "MAXIMUM1";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             %y = merge(tsource=sum(x), fsource=maxval(x), mask=any(is_nan(x)))
             nan_test = ...
                 fortran.sum(abs(x), ...
                             'all'); % 1. Assume: X has NaN iff NAN_TEST = NaN. 2. Avoid enormous calls to IS_NAN
-            y = ...
-                fortran.merge('tsource', nan_test, 'fsource', max(x), ...
-                              'mask', infnan_obj.is_nan_sp(nan_test));
+            y = fortran.merge('tsource', nan_test, 'fsource', max(x), 'mask', isnan(nan_test));
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(~any(x > y, 'all'), "No entry of X is larger than Y", srname);
-                debug_obj.assert(~infnan_obj.is_nan_sp(y) ...
-                                 || any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(~isnan(y) || any(isnan(x), 'all'), ...
                                  "Y is not NaN unless X contains NaN", srname);
-                debug_obj.assert(infnan_obj.is_nan_sp(y) ...
-                                 || ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(isnan(y) || ~any(isnan(x), 'all'), ...
                                  "Y is NaN if X contains NaN", srname);
             end
         end
@@ -2465,16 +1902,8 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "MAXIMUM2";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             %y = merge(tsource=sum(x), fsource=maxval(x), mask=any(is_nan(x)))
             nan_test = ...
@@ -2482,20 +1911,13 @@ classdef linalg_mod
                             'all'); % 1. Assume: X has NaN iff NAN_TEST = NaN. 2. Avoid enormous calls to IS_NAN
             y = ...
                 fortran.merge('tsource', nan_test, 'fsource', max(x, [], 'all'), ...
-                              'mask', infnan_obj.is_nan_sp(nan_test));
+                              'mask', isnan(nan_test));
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(~any(x > y, 'all'), "No entry of X is larger than Y", srname);
-                debug_obj.assert(~infnan_obj.is_nan_sp(y) ...
-                                 || any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(~isnan(y) || any(isnan(x), 'all'), ...
                                  "Y is not NaN unless X contains NaN", srname);
-                debug_obj.assert(infnan_obj.is_nan_sp(y) ...
-                                 || ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(isnan(y) || ~any(isnan(x), 'all'), ...
                                  "Y is NaN if X contains NaN", srname);
             end
         end
@@ -2509,15 +1931,8 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
             x = NaN(max(n, 0), 1);
-            % Local variables
             srname = "LINSPACE_R";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if n <= 0 % Quick return when N <= 0.
                 return
@@ -2531,7 +1946,7 @@ classdef linalg_mod
                 xunit = xstop / double(nm);
                 x = xunit * double((-nm:2:nm).');
                 if mod(nm, 2) == 0
-                    x(1 + nm / 2) = consts_obj.ZERO;
+                    x(1 + nm / 2) = 0.0;
                 end
             else
                 xunit = (xstop - xstart) / double(nm);
@@ -2543,11 +1958,6 @@ classdef linalg_mod
                 x(n) = xstop;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == max(n, 0), "SIZE(X) == MAX(N, 0)", srname);
             end
@@ -2560,24 +1970,12 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "LINSPACE_I";
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             x = ...
                 round(obj.linspace_r(double(xstart), double(xstop), ...
                                      n)); % Rounded to the closest integer.
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(x) == max(n, 0), "SIZE(X) == MAX(N, 0)", srname);
             end
@@ -2595,17 +1993,12 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % In-outputs
-            % Outputs
-            % Local variables
             srname = "HESSENBERG_HHD_TRID";
             w = NaN(size(A, 1), 1);
             z = NaN(size(A, 1), 1);
 
-            % Sizes
             n = size(A, 1);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 % Even though we only need the lower triangular part of A, we assume that, in our project,
                 % something is wrong if this subroutine is invoked with a non-symmetric matrix A.
@@ -2614,10 +2007,6 @@ classdef linalg_mod
                 debug_obj.assert(numel(tsubdiag) == max(0, n - 1), "SIZE(TDIAG) == MAX(0, N-1)", ...
                                  srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if n <= 0 % Quick return when N <= 0. Of course, N < 0 is impossible.
                 return
@@ -2628,8 +2017,8 @@ classdef linalg_mod
             scaling = max(abs(A), [], 'all');
             scaled = false;
             if scaling <= 0
-                tdiag(:) = consts_obj.ZERO;
-                tsubdiag(:) = consts_obj.ZERO;
+                tdiag(:) = 0.0;
+                tsubdiag(:) = 0.0;
                 return
             elseif scaling > 1.0e8 || scaling < 1.0e-4 % The thresholds are empirical.
                 A = A ./ scaling;
@@ -2642,7 +2031,7 @@ classdef linalg_mod
                 colsq = fortran.sum(fortran.power(A(k + 2:n, k), 2), 'all');
                 if colsq <= 0
                     tsubdiag(k) = A(k + 1, k); % A(K+1, K) may have been updated in previous loops.
-                    A(k + 1, k) = consts_obj.ZERO;
+                    A(k + 1, k) = 0.0;
                     continue
                 end
 
@@ -2651,8 +2040,7 @@ classdef linalg_mod
 
                 A(k + 1, k) = -colsq / (Asubd + tsubdiag(k));
                 w(k + 1:n) = ...
-                    fortran.sqrt(consts_obj.TWO / (colsq + fortran.power(A(k + 1, k), 2))) ...
-                    * A(k + 1:n, k);
+                    fortran.sqrt(2.0 / (colsq + fortran.power(A(k + 1, k), 2))) * A(k + 1:n, k);
                 %----------------------------------------------------------------------------------------------%
                 % The two lines above are from Powell. They are equivalent to the following two lines.
                 % %A(K + 1, K) = A(K + 1, K) - ASUBD
@@ -2670,7 +2058,7 @@ classdef linalg_mod
                 wz = obj.inprod(w(k + 1:n), z(k + 1:n));
 
                 tdiag(k + 1:n) = ...
-                    tdiag(k + 1:n) + w(k + 1:n) .* (wz * w(k + 1:n) - consts_obj.TWO * z(k + 1:n));
+                    tdiag(k + 1:n) + w(k + 1:n) .* (wz * w(k + 1:n) - 2.0 * z(k + 1:n));
                 for j = k + 1:n
                     A(j + 1:n, j) = ...
                         A(j + 1:n, j) - w(j + 1:n) * z(j) - w(j) * (z(j + 1:n) - wz * w(j + 1:n));
@@ -2682,11 +2070,6 @@ classdef linalg_mod
                 tsubdiag = tsubdiag * scaling;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(tdiag) == n, "SIZE(TDIAG) == N", srname);
                 debug_obj.assert(numel(tsubdiag) == max(0, n - 1), "SIZE(TDIAG) == MAX(0, N-1)", ...
@@ -2703,23 +2086,14 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "HESSENBERG_FULL";
             v = NaN(size(A, 1), 1);
             w = NaN(size(A, 1), 1);
 
             % Debugging variables
 
-            % Sizes
             n = size(A, 1);
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'Q', NaN);
             parse(ipObj, varargin{:});
@@ -2764,9 +2138,7 @@ classdef linalg_mod
 
                 %----------------------------------------------------------------------------------------------%
                 v(j + 1) = -colsq / (v(j + 1) + subd);
-                v(j + 1:n) = ...
-                    fortran.sqrt(consts_obj.TWO / (colsq + fortran.power(v(j + 1), 2))) ...
-                    * v(j + 1:n);
+                v(j + 1:n) = fortran.sqrt(2.0 / (colsq + fortran.power(v(j + 1), 2))) * v(j + 1:n);
                 % The two lines above are from Powell. They are equivalent to the following two lines.
                 % %V(J + 1) = V(J + 1) - SUBD
                 % %V(J + 1:N) = sqrt(TWO) * V(J + 1:N) / NORM(V(J + 1:N))
@@ -2777,7 +2149,7 @@ classdef linalg_mod
                         H(j + 1:n, i) - obj.inprod(H(j + 1:n, i), v(j + 1:n)) * v(j + 1:n);
                 end
                 H(j + 1, j) = subd;
-                H(j + 2:n, j) = consts_obj.ZERO;
+                H(j + 2:n, j) = 0.0;
 
                 w(:) = obj.matprod21(H(:, j + 1:n), v(j + 1:n));
                 for i = j + 1:n
@@ -2796,19 +2168,13 @@ classdef linalg_mod
                 H = H * scaling;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(H, 1) == n && size(H, 2) == n, "SIZE(H) == [N, N]", srname);
                 debug_obj.assert(obj.isbanded(H, 1, n - 1), "H is a Hessenberg matrix", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-8, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-8, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(10, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(n)));
+                            fortran.power(10.0, min(10, consts_obj.MAXPOW10)) * eps * double(n)));
                 debug_obj.assert(obj.issymmetric(H, 'tol', tol) || ~obj.issymmetric(A), ...
                                  "H is symmetric if so is A", srname);
                 if nargout >= 2 || ~ismember('Q', ipObj.UsingDefaults)
@@ -2856,17 +2222,12 @@ classdef linalg_mod
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
-            % Outputs
-            % Local variables
             srname = "EIGMIN";
             piv = NaN(size(td));
             pivnew = NaN(size(td));
 
-            % Sizes
             n = numel(td);
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'tol', NaN);
             parse(ipObj, varargin{:});
@@ -2878,12 +2239,8 @@ classdef linalg_mod
                 end
             end
 
-            %====================%
-            % Calculation starts %
-            %====================%
-
             maxiter = 100;
-            tol_loc = fortran.power(consts_obj.TEN, max(-6, -consts_obj.MAXPOW10));
+            tol_loc = fortran.power(10.0, max(-6, -consts_obj.MAXPOW10));
             if ~ismember('tol', ipObj.UsingDefaults)
                 tol_loc = tol;
             end
@@ -2893,7 +2250,7 @@ classdef linalg_mod
             % pivots of the Cholesky factorization of the matrix (i.e., the square of the diagonal of L in LL^T,
             % or the diagonal of D in LDL^T). All the pivots are positive iff there exists a Cholesky
             % factorization with a positive diagonal, i.e., the matrix is positive definite.
-            piv(:) = -consts_obj.ONE;
+            piv(:) = -1.0;
             piv(1) = td(1);
             for k = 1:n - 1
                 if piv(k) > 0
@@ -2905,20 +2262,20 @@ classdef linalg_mod
 
             if all(piv >= 0, 'all') % The matrix is positive semidefinite.
                 eminub = min(piv);
-                eminlb = consts_obj.ZERO;
+                eminlb = 0.0;
             else
                 eminub = min(td);
-                eminlb = -max(abs([consts_obj.ZERO; tn]) + abs(td) + abs([tn; consts_obj.ZERO]));
+                eminlb = -max(abs([0.0; tn]) + abs(td) + abs([tn; 0.0]));
             end
 
             ksav = 0;
             pivksv = ...
-                consts_obj.ZERO; % This initial value will not be used, but Fortran compilers may complain without it.
+                0.0; % This initial value will not be used, but Fortran compilers may complain without it.
             for iter = 1:maxiter % Powell's code is essentially a DO WHILE loop. We impose an explicit MAXITER.
                 if eminub - eminlb <= tol_loc * max(abs(eminlb), abs(eminub))
                     break
                 end
-                eig_min = consts_obj.HALF * (eminlb + eminub);
+                eig_min = 0.5 * (eminlb + eminub);
 
                 % The following loop calculates the Sturm ratios [Q_1(EIG_MIN), ..., Q_n(EIG_MIN)]. These ratios
                 % are all positive iff all the eigenvalues of the matrix are larger than EIG_MIN, i.e., EIG_MIN
@@ -2926,7 +2283,7 @@ classdef linalg_mod
                 % Cholesky factorization of the matrix minus EIG_MIN*I (i.e., the square of the diagonal of L in
                 % LL^T, or the diagonal of D in LDL^T). All the pivots are positive iff there exists a Cholesky
                 % factorization with a positive diagonal, i.e., the matrix minus LAMBDA*I is positive definite.
-                pivnew(:) = -consts_obj.ONE;
+                pivnew(:) = -1.0;
                 pivnew(1) = td(1) - eig_min;
                 for k = 1:n - 1
                     if pivnew(k) > 0
@@ -2949,7 +2306,7 @@ classdef linalg_mod
 
                 % KSAV was initialized to 0, triggering the ELSE when ALL(PIVNEW > 0) fails for the first time.
                 if k == ksav && pivksv < 0 && piv(k) - pivnew(k) >= pivnew(k) - pivksv
-                    pivksv = consts_obj.ZERO;
+                    pivksv = 0.0;
                     eminub = (eig_min * piv(k) - eminlb * pivnew(k)) / (piv(k) - pivnew(k));
                 else
                     ksav = k;
@@ -2965,10 +2322,6 @@ classdef linalg_mod
             end
 
             eig_min = eminlb;
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -2979,23 +2332,14 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            % Inputs
-            % Outputs
             smat = NaN((round(fortran.sqrt(double(8 * numel(vec) + 1))) - 1) / 2);
-            % Local variables
             srname = "SMAT2VEC";
 
-            % Sizes
             n = size(smat, 1);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(vec) == n * (n + 1) / 2, "SIZE(VEC) = N*(N+1)/2", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             for j = 1:n
                 ih = (j - 1) * j / 2;
@@ -3003,11 +2347,6 @@ classdef linalg_mod
                 smat(j, 1:j - 1) = smat(1:j - 1, j);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(obj.issymmetric(smat), "SMAT is symmetric", srname);
             end
@@ -3021,31 +2360,18 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            % Inputs
-            % Outputs
             vec = NaN(size(smat, 1) * (size(smat, 1) + 1) / 2, 1);
-            % Local variables
             srname = "SMAT2VEC";
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(obj.issymmetric(smat), "SMAT is symmetric", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             n = size(smat, 1);
             for j = 1:n
                 ih = (j - 1) * j / 2;
                 vec(ih + 1:ih + j) = smat(1:j, j);
             end
-
-            %====================%
-            % Calculation ends   %
-            %====================%
-
         end
 
 
@@ -3056,35 +2382,21 @@ classdef linalg_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            % Inputs
-            % Outputs
             y = NaN(size(x));
-            % Local variables
             srname = "SMAT_MUL_VEC";
 
-            % Sizes
             n = numel(x);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(smatv) == n * (n + 1) / 2, "SIZE(SMATV) = N*(N+1)/2", ...
                                  srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             for j = 1:n
                 ih = (j - 1) * j / 2;
                 y(j) = obj.inprod(smatv(ih + 1:ih + j), x(1:j));
                 y(1:j - 1) = y(1:j - 1) + x(j) * smatv(ih + 1:ih + j - 1);
             end
-
-            %====================%
-            % Calculation ends   %
-            %====================%
-
         end
 
 

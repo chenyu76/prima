@@ -144,14 +144,12 @@ classdef consts_mod
             obj.EPS = eps(class(obj.ZERO));
             % REALMIN is the smallest positive normalized floating-point number, which is 2^(-1022) ~ 2.225E-308
             % for IEEE double precision. Taking double precision as an example, REALMIN in other languages:
-            % MATLAB: realmin or realmin('double')
             % Python: numpy.finfo(numpy.float64).tiny
             % Julia: realmin(Float64)
             % R: double.xmin
             obj.REALMIN = realmin;
             % REALMAX is the largest positive floating-point number, which is 2^1023 * (2 - EPS) ~ 1.797E308
             % for IEEE double precision. Taking double precision as an example, REALMAX in other languages:
-            % MATLAB: realmax or realmax('double')
             % Python: numpy.finfo(numpy.float64).max
             % Julia: realmax(Float64)
             % R: double.xmax
@@ -171,7 +169,7 @@ classdef consts_mod
             obj.FUNCMAX = fortran.power(obj.TEN, max(4, min(30, obj.HALF_MAXPOW10)));
             obj.CONSTRMAX = obj.FUNCMAX;
             % Any bound with an absolute value at least BOUNDMAX is considered as no bound.
-            obj.BOUNDMAX = obj.QUART * obj.REALMAX;
+            obj.BOUNDMAX = obj.QUART * realmax;
 
             % SYMTOL_DFT is the default tolerance for testing symmetry of matrices. It can be set to 0 if the
             % IEEE Standard for Floating-Point Arithmetic (IEEE 754) is respected, particularly if addition and
@@ -192,14 +190,13 @@ classdef consts_mod
             % and if the floating-point numbers are in single precision.
             %
             % Double or higher precision in released mode
-            obj.SYMTOL_DFT = ...
-                max(obj.TEN * obj.EPS, fortran.power(obj.TEN, max(-10, -obj.MAXPOW10)));
+            obj.SYMTOL_DFT = max(obj.TEN * eps, fortran.power(obj.TEN, max(-10, -obj.MAXPOW10)));
 
             % ORTHTOL_DFT is the default tolerance for testing orthogonality of matrices.
             % In some cases, due to compiler bugs, we need to disable the test. We signify such cases by setting
             % ORTHTOL_DFT to REALMAX. For instance, NAG Fortran Compiler is buggy concerning half-precision
             % floating-point numbers before Release 7.2 Build 7201.
-            obj.ORTHTOL_DFT = obj.REALMAX;
+            obj.ORTHTOL_DFT = realmax;
 
 
 
@@ -212,9 +209,9 @@ classdef consts_mod
             obj.RHOEND_DFT = fortran.power(obj.TEN, max(-6, -obj.MAXPOW10)); % 1.0E-6
             % FTARGET: target value of the objective function. Solvers exit when finding a feasible point with
             % the objective function value no more than FTARGET.
-            obj.FTARGET_DFT = -obj.REALMAX;
+            obj.FTARGET_DFT = -realmax;
             % CTOL: tolerance for constraint violation. A point with constraint violation <= CTOL is considered feasible.
-            obj.CTOL_DFT = fortran.sqrt(obj.EPS);
+            obj.CTOL_DFT = fortran.sqrt(eps);
             % CWEIGHT: weight of constraint violation in the merit function used to select the output point.
             obj.CWEIGHT_DFT = fortran.power(obj.TEN, min(8, obj.MAXPOW10)); % 1.0E8
             % ETA1: threshold of reduction ratio for shrinking the trust region radius.
@@ -238,6 +235,33 @@ classdef consts_mod
             % Maximal length of the filter used in constrained solvers.
             obj.MIN_MAXFILT = 200; % Should be positive; < 200 is not recommended.
             obj.MAXFILT_DFT = 10 * obj.MIN_MAXFILT;
+        end
+        function varargout = DP(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.real64(varargin{:});
+        end
+        function varargout = int16(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.int16(varargin{:});
+        end
+        function varargout = int32(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.int32(varargin{:});
+        end
+        function varargout = int64(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.int64(varargin{:});
+        end
+        function varargout = QP(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.real128(varargin{:});
+        end
+        function varargout = SP(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.real32(varargin{:});
+        end
+        function varargout = STDERR(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.error_unit(varargin{:});
+        end
+        function varargout = STDIN(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.input_unit(varargin{:});
+        end
+        function varargout = STDOUT(obj, varargin)
+            [varargout{1:nargout}] = obj.iso_fortran_env_obj.output_unit(varargin{:});
         end
     end
 end

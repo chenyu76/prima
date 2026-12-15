@@ -38,40 +38,29 @@ classdef geometry_lincoa_mod
             % landscape of the function sufficiently.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
-            % BMAT(N, NPT + N)
-            % D(N)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Outputs
 
-            % Local variables
             srname = "SETDROP_TR";
             distsq = NaN(size(xpt, 2), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(idz >= 1 && idz <= size(zmat, 2) + 1, ...
                                  "1 <= IDZ <= SIZE(ZMAT, 2) + 1", srname);
                 debug_obj.assert(kopt >= 1 && kopt <= npt, "1 <= KOPT <= NPT", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 debug_obj.assert(delta >= rho && rho > 0, "DELTA >= RHO > 0", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(bmat, 1) == n && size(bmat, 2) == npt + n, ...
                                  "SIZE(BMAT)==[N, NPT+N]", srname);
                 debug_obj.assert(linalg_obj.issymmetric(bmat(:, npt + 1:npt + n)), ...
@@ -79,10 +68,6 @@ classdef geometry_lincoa_mod
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Calculate the distance squares between the interpolation points and the "optimal point". When
             % identifying the optimal point, it is reasonable to take into account the new trust-region trial
@@ -100,17 +85,13 @@ classdef geometry_lincoa_mod
             % corrected in our implementation of LINCOA, yet it does not boost the performance.
             if ximproved
                 distsq(:) = fortran.sum(fortran.power(xpt - (xpt(:, kopt) + d), 2), 1);
-                %%MATLAB: distsq = sum((xpt - (xpt(:, kopt) + d)).^2)  % d should be a column!! Implicit expansion
             else
                 distsq(:) = fortran.sum(fortran.power(xpt - xpt(:, kopt), 2), 1);
-                %%MATLAB: distsq = sum((xpt - xpt(:, kopt)).^2)  % Implicit expansion
             end
             %distsq = sum((xpt - spread(xpt(:, kopt), dim=2, ncopies=npt))**2, dim=1)  ! Powell's code
 
             weight = ...
-                fortran.power(max(consts_obj.ONE, ...
-                                  distsq ...
-                                  ./ fortran.power(max(consts_obj.TENTH * delta, rho), 2)), ...
+                fortran.power(max(1.0, distsq ./ fortran.power(max(0.1 * delta, rho), 2)), ...
                               3); % Powell's NEWUOA code
             % Other possible definitions of WEIGHT.
             % %weight = distsq**2  ! Powell's code. WRONG.
@@ -157,18 +138,17 @@ classdef geometry_lincoa_mod
 
             % If the new F is not better than FVAL(KOPT), we set SCORE(KOPT) = -1 to avoid KNEW = KOPT.
             if ~ximproved
-                score(kopt) = -consts_obj.ONE;
+                score(kopt) = -1.0;
             end
 
             % SCORE(K) is NaN implies ABS(DEN(K)) is NaN, but we want ABS(DEN) to be big. So we exclude such K.
-            score(linalg_obj.trueloc(infnan_obj.is_nan_sp(score))) = -consts_obj.ONE;
+            score(linalg_obj.trueloc(isnan(score))) = -1.0;
 
             knew = 0;
             % The following IF works a bit better than `IF (ANY(SCORE > 1) .OR. ANY(SCORE > 0) .AND. XIMPROVED)`
             % from Powell's UOBYQA and NEWUOA code.
             if any(score > 0, 'all') % Powell's BOBYQA and LINCOA code
                 knew = fortran.maxloc(score, 'dim', 1);
-                %%MATLAB: [~, knew] = max(score);
             end
 
             % Powell's code does not include the following instructions. With Powell's code, if DEN consists of
@@ -180,11 +160,6 @@ classdef geometry_lincoa_mod
                 knew = fortran.maxloc(distsq, 'dim', 1);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(knew >= 0 && knew <= npt, "0 <= KNEW <= NPT", srname);
                 debug_obj.assert(knew ~= kopt || ximproved, ...
@@ -259,39 +234,24 @@ classdef geometry_lincoa_mod
             % restriction on the length of S, which is never greater than the current trust region radius DELTA.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
-            % IACT(M)
-            % AMAT(N, M)
-            % BMAT(N, NPT+N)
-            % QFAC(N, N)
-            % RESCON(M)
-            % XPT(N, NPT)
-            % ZMAT(NPT, NPT-N-1)
 
-            % Outputs
-            % S(N)
 
-            % Local variables
             srname = "GEOSTEP";
             rstat = NaN(size(amat, 2), 1);
             distsq = NaN(size(xpt, 2), 1);
             pglag = NaN(size(xpt, 1), 1);
             pqlag = NaN(size(xpt, 2), 1);
 
-            % Sizes.
             m = size(amat, 2);
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(m >= 0, "M >= 0", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
@@ -312,22 +272,17 @@ classdef geometry_lincoa_mod
                 debug_obj.assert(size(qfac, 1) == n && size(qfac, 2) == n, ...
                                  "SIZE(QFAC) == [N, N]", srname);
                 tol = ...
-                    max(fortran.power(consts_obj.TEN, max(-10, -consts_obj.MAXPOW10)), ...
+                    max(fortran.power(10.0, max(-10, -consts_obj.MAXPOW10)), ...
                         min(0.1, ...
-                            fortran.power(consts_obj.TEN, min(8, consts_obj.MAXPOW10)) ...
-                            * consts_obj.EPS * double(n)));
+                            fortran.power(10.0, min(8, consts_obj.MAXPOW10)) * eps * double(n)));
                 debug_obj.assert(linalg_obj.isorth(qfac, 'tol', tol), "QFAC is orthogonal", srname);
                 debug_obj.assert(size(qfac, 1) == n && size(qfac, 2) == n, ...
                                  "SIZE(QFAC) == [N, N]", srname);
                 debug_obj.assert(numel(rescon) == m, "SIZE(RESCON) == M", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT- N-1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Read XOPT.
             xopt = xpt(:, kopt);
@@ -346,30 +301,29 @@ classdef geometry_lincoa_mod
             distsq(:) = fortran.sum(fortran.power(xpt - xopt, 2), 1);
             % Set DISTSQ(KOPT) to a positive artificial value. Otherwise, the calculation of STPLEN will raise a
             % floating point exception. This artificial value will NOT be used.
-            distsq(kopt) = consts_obj.ONE;
+            distsq(kopt) = 1.0;
             % For each K /= KNEW, |PHI_K(t)| is maximized by STPLEN(K), the maximum being VLAGABS(K). Note that
             % PHI_K(t) is a quadratic function with PHI_K'(0) = DDERIV(K) and PHI_K(0) = 0 = PHI_K(1).
             stplen = -delbar ./ fortran.sqrt(distsq);
-            vlagabs = abs(stplen .* (consts_obj.ONE - stplen) .* dderiv);
+            vlagabs = abs(stplen .* (1.0 - stplen) .* dderiv);
             % The maximization of |PHI_K(t)| is as follows. Note that PHI_K(t) is a quadratic function with
             % PHI_K'(0) = DDERIV(K), PHI_K(0) = 0, and PHI_K(1) = 1.
-            if dderiv(knew) * (dderiv(knew) - consts_obj.ONE) < 0
+            if dderiv(knew) * (dderiv(knew) - 1.0) < 0
                 stplen(knew) = -stplen(knew);
             end
             vlagabs(knew) = ...
                 abs(stplen(knew) * dderiv(knew)) ...
-                + fortran.power(stplen(knew), 2) * abs(dderiv(knew) - consts_obj.ONE);
+                + fortran.power(stplen(knew), 2) * abs(dderiv(knew) - 1.0);
             % It does not make sense to consider "the straight line through XOPT and XPT(:, KOPT)". Thus we set
             % VLAGABS(KOPT) to -1 so that KOPT is skipped when we maximize VLAGABS.
-            vlagabs(kopt) = -consts_obj.ONE;
+            vlagabs(kopt) = -1.0;
             % Find K so that VLAGABS(K) is maximized. We define K in a way slightly different from Powell's
             % code, which sets K to MAXLOC(VLAGABS) by comparing the entries of VLAGABS sequentially.
             % 1. If VLAGABS contains only NaN, which can happen, Powell's code leaves K uninitialized.
             % 2. If VLAGABS(KNEW) = MAXVAL(VLAGABS) = VLAGABS(K) and K < KNEW, Powell's code does not set K=KNEW.
             k = knew;
             if any(vlagabs > vlagabs(knew), 'all')
-                k = fortran.maxloc(vlagabs, 'mask', ~infnan_obj.is_nan_sp(vlagabs), 'dim', 1);
-                %%MATLAB: [~, k] = max(vlagabs, [], 'omitnan');
+                k = fortran.maxloc(vlagabs, 'mask', ~isnan(vlagabs), 'dim', 1);
             end
             % Set S to the step corresponding to VLAGABS(K), and calculate DENABS for it.
             s = stplen(k) * (xpt(:, k) - xopt);
@@ -380,7 +334,7 @@ classdef geometry_lincoa_mod
 
             % Replace S with a steepest ascent step from XOPT if the latter provides a larger value of DENABS.
             gnorm = linalg_obj.p_norm(glag);
-            if gnorm > consts_obj.EPS && infnan_obj.is_finite_sp(gnorm)
+            if gnorm > eps && isfinite(gnorm)
                 gstp = delbar / gnorm * glag;
                 if linalg_obj.inprod(gstp, powalg_obj.hess_mul(gstp, xpt, pqlag)) ...
                    < 0 % <GSTP, HESS_LAG*GSTP> is negative
@@ -389,7 +343,7 @@ classdef geometry_lincoa_mod
                 den = ...
                     powalg_obj.calden(kopt, bmat, gstp, xpt, zmat, ...
                                       'idz', idz); % Indeed, only DEN(KNEW) is needed.
-                if abs(den(knew)) > denabs || infnan_obj.is_nan_sp(denabs)
+                if abs(den(knew)) > denabs || isnan(denabs)
                     denabs = abs(den(knew));
                     s = gstp;
                 end
@@ -404,7 +358,7 @@ classdef geometry_lincoa_mod
 
             % Set FEASIBLE for the calculated S.
             cstrv = ...
-                linalg_obj.maximum1([consts_obj.ZERO
+                linalg_obj.maximum1([0.0
                                      linalg_obj.matprod12(s, ...
                                                           amat(:, ...
                                                                linalg_obj.trueloc(rstat >= 0))) ...
@@ -421,9 +375,8 @@ classdef geometry_lincoa_mod
             pglag(:) = ...
                 linalg_obj.matprod21(qfac(:, nact + 1:n), ...
                                      linalg_obj.matprod12(glag, qfac(:, nact + 1:n)));
-            %%MATLAB: pglag = qfac(:, nact+1:n) * (glag' * qfac(:, nact+1:n))';
             gnorm = linalg_obj.p_norm(pglag);
-            if nact > 0 && gnorm > consts_obj.EPS && infnan_obj.is_finite_sp(gnorm)
+            if nact > 0 && gnorm > eps && isfinite(gnorm)
                 pgstp = delbar / gnorm * pglag;
                 if linalg_obj.inprod(pgstp, powalg_obj.hess_mul(pgstp, xpt, pqlag)) ...
                    < 0 % <PGSTP, HESS_LAG*PGSTP> is negative.
@@ -434,7 +387,7 @@ classdef geometry_lincoa_mod
                 % violation of XOPT+PGSTP. Note that we only need to check the constraints that are inactive and
                 % relevant, as the value of the active constraints is not changed by moving along PGSTP.
                 cstrv = ...
-                    linalg_obj.maximum1([consts_obj.ZERO
+                    linalg_obj.maximum1([0.0
                                          linalg_obj.matprod12(pgstp, ...
                                                               amat(:, ...
                                                                    linalg_obj.trueloc(rstat ...
@@ -446,8 +399,8 @@ classdef geometry_lincoa_mod
                 % %cvtol = min(0.01_RP * norm(pgstp), TEN * norm(matprod(pgstp, amat(:, iact(1:nact))), 'inf'))
                 % The following code works essentially the same as Powell's code.
                 cvtol = ...
-                    max(consts_obj.EPS * linalg_obj.p_norm(pgstp), ...
-                        consts_obj.TEN ...
+                    max(eps * linalg_obj.p_norm(pgstp), ...
+                        10.0 ...
                         * linalg_obj.named_norm_vec(linalg_obj.matprod12(pgstp, ...
                                                                          amat(:, iact(1:nact))), ...
                                                     "inf"));
@@ -456,9 +409,9 @@ classdef geometry_lincoa_mod
                     den = ...
                         powalg_obj.calden(kopt, bmat, pgstp, xpt, zmat, ...
                                           'idz', idz); % Indeed, only DEN(KNEW) is needed.
-                    take_pgstp = abs(den(knew)) > consts_obj.TENTH * denabs;
+                    take_pgstp = abs(den(knew)) > 0.1 * denabs;
                 end
-                if take_pgstp || infnan_obj.is_nan_sp(denabs)
+                if take_pgstp || isnan(denabs)
                     s = pgstp;
                     feasible = cstrv <= cvtol;
                 end
@@ -466,15 +419,12 @@ classdef geometry_lincoa_mod
 
             % In case S is zero or contains Inf/NaN, replace it with a displacement from XPT(:, KNEW) to
             % XOPT. Powell's code does not have this.
-            if fortran.sum(abs(s), 'all') <= 0 ...
-               || ~infnan_obj.is_finite_sp(fortran.sum(abs(s), 'all'))
+            if fortran.sum(abs(s), 'all') <= 0 || ~isfinite(fortran.sum(abs(s), 'all'))
                 s = xpt(:, knew) - xopt;
                 scaling = delbar / linalg_obj.p_norm(s);
-                s = ...
-                    max(0.6 * scaling, min(consts_obj.HALF, scaling)) ...
-                    * s; % 0.6: ensure |D| > DELBAR/2
+                s = max(0.6 * scaling, min(0.5, scaling)) * s; % 0.6: ensure |D| > DELBAR/2
                 cstrv = ...
-                    linalg_obj.maximum1([consts_obj.ZERO
+                    linalg_obj.maximum1([0.0
                                          linalg_obj.matprod12(s, ...
                                                               amat(:, ...
                                                                    linalg_obj.trueloc(rstat ...
@@ -483,18 +433,13 @@ classdef geometry_lincoa_mod
                 feasible = cstrv <= 0;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(s) == n, "SIZE(S) == N", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(s), 'all'), "S is finite", srname);
+                debug_obj.assert(all(isfinite(s), 'all'), "S is finite", srname);
                 % In theory, ||S|| = DELBAR. Considering rounding errors, we check that DELBAR/2 < ||S|| < 2*DELBAR.
                 % It is crucial to ensure that the geometry step is nonzero.
-                debug_obj.assert(linalg_obj.p_norm(s) > consts_obj.HALF * delbar ...
-                                 && linalg_obj.p_norm(s) < consts_obj.TWO * delbar, ...
+                debug_obj.assert(linalg_obj.p_norm(s) > 0.5 * delbar ...
+                                 && linalg_obj.p_norm(s) < 2.0 * delbar, ...
                                  "DELBAR/2 < ||S|| < 2*DELBAR", srname);
             end
 

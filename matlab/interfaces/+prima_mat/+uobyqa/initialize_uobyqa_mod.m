@@ -31,43 +31,30 @@ classdef initialize_uobyqa_mod
             % See Section 4 of the UOBYQA paper.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             checkexit_obj = prima_mat.common.checkexit_mod();
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             message_obj = prima_mat.common.message_mod();
 
 
-            % Inputs
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % X0(N)
 
-            % Outputs
-            % FHIST(MAXFHIST)
-            % XBASE(N)
-            % XHIST(N, MAXXHIST)
-            % XPT(N, NPT)
 
-            % Local variables
             solver = "UOBYQA";
             srname = "INITXF";
             kk = NaN(size(x0));
             evaluated = false(size(xpt, 2), 1);
             xw = NaN(size(x0));
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
             maxxhist = size(xhist, 2);
             maxfhist = numel(fhist);
             maxhist = max(maxxhist, maxfhist);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", srname);
                 debug_obj.assert(n >= 1 && npt == (n + 1) * (n + 2) / 2, ...
@@ -81,14 +68,10 @@ classdef initialize_uobyqa_mod
                 debug_obj.assert(size(xhist, 1) == n && maxxhist * (maxxhist - maxhist) == 0, ...
                                  "SIZE(XHIST, 1) == N, SIZE(XHIST, 2) == 0 or MAXHIST", srname);
                 debug_obj.assert(rhobeg > 0, "RHOBEG > 0", srname);
-                debug_obj.assert(numel(x0) == n && all(infnan_obj.is_finite_sp(x0), 'all'), ...
+                debug_obj.assert(numel(x0) == n && all(isfinite(x0), 'all'), ...
                                  "SIZE(X0) == N, X0 is finite", srname);
                 debug_obj.assert(numel(xbase) == n, "SIZE(XBASE) == N", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Initialize INFO to the default value. At return, an INFO different from this value will indicate
             % an abnormal return.
@@ -108,12 +91,12 @@ classdef initialize_uobyqa_mod
             % N.B.: 1. Initializing them to NaN would be more reasonable (NaN is not available in Fortran).
             % 2. Do not initialize the models if the current initialization aborts due to abnormality. Otherwise,
             % errors or exceptions may occur, as FVAL and XPT etc are uninitialized.
-            xhist(:) = -consts_obj.REALMAX;
-            fhist(:) = consts_obj.REALMAX;
-            fval(:) = consts_obj.REALMAX;
+            xhist(:) = -realmax;
+            fhist(:) = realmax;
+            fval(:) = realmax;
 
             % Set XPT(:, 1 : 2*N+1) and FVAL(:, 1 : 2*N+1).
-            xpt(:) = consts_obj.ZERO;
+            xpt(:) = 0.0;
             kk(:) = linalg_obj.linspace_i(2, 2 * n, n);
             xpt(:, kk) = rhobeg * linalg_obj.eye1(n);
             for k = 1:2 * n + 1
@@ -137,8 +120,7 @@ classdef initialize_uobyqa_mod
                 % first model is built.
                 if mod(k, 2) == 0
                     if fval(k) < fval(1)
-                        xpt(:, k + 1) = ...
-                            consts_obj.TWO * xpt(:, k); % XPT(K / 2, K + 1) = TWO * RHOBEG
+                        xpt(:, k + 1) = 2.0 * xpt(:, k); % XPT(K / 2, K + 1) = TWO * RHOBEG
                     else
                         xpt(:, k + 1) = -xpt(:, k); % XPT(K / 2, K + 1) = -RHOBEG
                     end
@@ -187,28 +169,19 @@ classdef initialize_uobyqa_mod
                 end
             end
 
-            nf = nnz(evaluated); %%MATLAB: nf = sum(evaluated);
+            nf = nnz(evaluated);
             kopt = fortran.minloc(fval, 'mask', evaluated, 'dim', 1);
-            %%MATLAB: fopt = min(fval(evaluated)); kopt = find(evaluated & ~(fval > fopt), 1, 'first')
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf <= npt, "NF <= NPT", srname);
                 debug_obj.assert(kopt >= 1 && kopt <= npt, "1 <= KOPT <= NPT", srname);
-                debug_obj.assert(numel(xbase) == n ...
-                                 && all(infnan_obj.is_finite_sp(xbase), 'all'), ...
+                debug_obj.assert(numel(xbase) == n && all(isfinite(xbase), 'all'), ...
                                  "SIZE(XBASE) == N, XBASE is finite", srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(numel(fval) == npt ...
-                                 && ~any(evaluated ...
-                                         & (infnan_obj.is_nan_sp(fval) ...
-                                            | infnan_obj.is_posinf_sp(fval)), 'all'), ...
+                                 && ~any(evaluated & (isnan(fval) | fval == Inf), 'all'), ...
                                  "SIZE(FVAL) == NPT and FVAL is not NaN or +Inf", srname);
                 debug_obj.assert(~any(evaluated & fval < fval(kopt), 'all'), ...
                                  "FVAL(KOPT) = MINVAL(FVAL)", srname);
@@ -227,44 +200,28 @@ classdef initialize_uobyqa_mod
             % triangular part of the Hessian, column by column. See Section 4 of the UOBYQA paper.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
 
 
-            % Inputs
-            % XPT(N, NPT)
-            % XPT(N, NPT)
 
-            % Outputs
-            % PQ((N + 1) * (N + 2) / 2 - 1)
 
-            % Local variables
             srname = "INITQ";
             deriv = NaN(size(xpt, 1), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt == (n + 1) * (n + 2) / 2, ...
                                  "N >= 1, NPT == (N+1)*(N+2)/2", srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
-                debug_obj.assert(numel(fval) == npt ...
-                                 && ~any(infnan_obj.is_nan_sp(fval) ...
-                                         | infnan_obj.is_posinf_sp(fval), 'all'), ...
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(numel(fval) == npt && ~any(isnan(fval) | fval == Inf, 'all'), ...
                                  "SIZE(FVAL) == NPT and FVAL is not NaN or +Inf", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             rhobeg = max(abs(xpt(:, 2)));
             rhosq = fortran.power(rhobeg, 2);
@@ -277,11 +234,11 @@ classdef initialize_uobyqa_mod
                 % Find the (K, K) element of the Hessian.
                 ih = n + k * (k + 1) / 2;
                 if xpt(k, k1) > 0 % XPT(K, K1) = 2*RHO
-                    deriv(k) = (fbase + fval(k1) - consts_obj.TWO * fval(k0)) / rhosq;
-                    pq(k) = (4.0 * fval(k0) - 3.0 * fbase - fval(k1)) / (consts_obj.TWO * rhobeg);
+                    deriv(k) = (fbase + fval(k1) - 2.0 * fval(k0)) / rhosq;
+                    pq(k) = (4.0 * fval(k0) - 3.0 * fbase - fval(k1)) / (2.0 * rhobeg);
                 else % XPT(K, K1) = -RHO
-                    deriv(k) = (fval(k0) + fval(k1) - consts_obj.TWO * fbase) / rhosq;
-                    pq(k) = (fval(k0) - fval(k1)) / (consts_obj.TWO * rhobeg);
+                    deriv(k) = (fval(k0) + fval(k1) - 2.0 * fbase) / rhosq;
+                    pq(k) = (fval(k0) - fval(k1)) / (2.0 * rhobeg);
                 end
                 pq(ih) = deriv(k);
             end
@@ -299,23 +256,17 @@ classdef initialize_uobyqa_mod
                 ih = n + (iq - 1) * iq / 2 + ip;
                 pq(ih) = ...
                     (fval(k) - fbase - xpt(ip, k) * pq(ip) - xpt(iq, k) * pq(iq) ...
-                     - consts_obj.HALF * rhosq * (deriv(ip) + deriv(iq))) ...
-                    / (xpt(ip, k) * xpt(iq, k));
+                     - 0.5 * rhosq * (deriv(ip) + deriv(iq))) / (xpt(ip, k) * xpt(iq, k));
             end
 
             if nargout >= 2
-                if any(infnan_obj.is_nan_sp(pq), 'all')
+                if any(isnan(pq), 'all')
                     info = infos_obj.NAN_INF_MODEL;
                 else
                     info = infos_obj.INFO_DFT;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(pq) == npt - 1, "SIZE(PQ) == NPT - 1", srname);
             end
@@ -330,43 +281,30 @@ classdef initialize_uobyqa_mod
             % PL(N+1 : NPT-1, K) containing the upper triangular part of the Hessian, column by column.
             % See Section 4 of the UOBYQA paper.
             %--------------------------------------------------------------------------------------------------%
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
 
 
-            % Inputs
-            % XPT(N, NPT)
 
-            % Outputs
-            % PL((N + 1) * (N + 2) / 2 - 1, (N + 1) * (N + 2) / 2)
 
-            % Local variables
             srname = "INITL";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt == (n + 1) * (n + 2) / 2, ...
                                  "N >= 1, NPT == (N+1)*(N+2)/2", srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             rhobeg = max(abs(xpt(:, 2)));
             rhosq = fortran.power(rhobeg, 2);
 
-            pl(:) = consts_obj.ZERO;
+            pl(:) = 0.0;
 
             % Form the gradient and diagonal second derivatives of the Lagrange functions.
             for k = 1:n
@@ -375,16 +313,16 @@ classdef initialize_uobyqa_mod
                 ih = n + k * (k + 1) / 2; % The (K, K) entry of the Hessian
                 if xpt(k, k1) > 0 % XPT(K, K1) = 2*RHO
                     pl(k, 1) = -1.5 / rhobeg;
-                    pl(ih, 1) = consts_obj.ONE / rhosq;
-                    pl(k, k0) = consts_obj.TWO / rhobeg;
-                    pl(ih, k0) = -consts_obj.TWO / rhosq;
+                    pl(ih, 1) = 1.0 / rhosq;
+                    pl(k, k0) = 2.0 / rhobeg;
+                    pl(ih, k0) = -2.0 / rhosq;
                 else % XPT(K, K1) = -RHO
-                    pl(ih, 1) = -consts_obj.TWO / rhosq;
-                    pl(k, k0) = consts_obj.HALF / rhobeg;
-                    pl(ih, k0) = consts_obj.ONE / rhosq;
+                    pl(ih, 1) = -2.0 / rhosq;
+                    pl(k, k0) = 0.5 / rhobeg;
+                    pl(ih, k0) = 1.0 / rhosq;
                 end
-                pl(k, k1) = -consts_obj.HALF / rhobeg;
-                pl(ih, k1) = consts_obj.ONE / rhosq;
+                pl(k, k1) = -0.5 / rhobeg;
+                pl(ih, k1) = 1.0 / rhosq;
             end
 
             % Form the off-diagonal second derivatives of the Lagrange functions.
@@ -398,7 +336,7 @@ classdef initialize_uobyqa_mod
                 end
 
                 % Find the (IQ, IP) entry of the Hessian.
-                temp = consts_obj.ONE / (xpt(ip, k) * xpt(iq, k));
+                temp = 1.0 / (xpt(ip, k) * xpt(iq, k));
                 ih = n + (iq - 1) * iq / 2 + ip;
 
                 pl(ih, 1) = temp;
@@ -418,18 +356,13 @@ classdef initialize_uobyqa_mod
             end
 
             if nargout >= 2
-                if any(infnan_obj.is_nan_sp(pl), 'all')
+                if any(isnan(pl), 'all')
                     info = infos_obj.NAN_INF_MODEL;
                 else
                     info = infos_obj.INFO_DFT;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(pl, 1) == npt - 1 && size(pl, 2) == npt, ...
                                  "SIZE(PL) == [NPT - 1, NPT]", srname);

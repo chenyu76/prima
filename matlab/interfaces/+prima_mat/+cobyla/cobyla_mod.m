@@ -258,12 +258,10 @@ classdef cobyla_mod
             %   %--------------------------------------------------------------------------%
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
@@ -275,28 +273,14 @@ classdef cobyla_mod
             cobylb_obj = prima_mat.cobyla.cobylb_mod();
 
 
-            % Compulsory arguments
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % X(N)
             % Number of constraints defined in CALCFC
 
-            % Optional inputs
-            % Aeq(Meq, N)
-            % Aineq(Mineq, N)
-            % Beq(Meq)
-            % Bineq(Mineq)
-            % NLCONSTR0(M_NLCON)
-            % XL(N)
-            % XU(N)
 
-            % Optional outputs
-            % NLCONSTR(M_NLCON)
-            chist = []; % CHIST(MAXCHIST)
-            fhist = []; % FHIST(MAXFHIST)
-            nlchist = []; % NLCHIST(M_NLCON, MAXCONHIST)
-            xhist = []; % XHIST(N, MAXXHIST)
+            chist = [];
+            fhist = [];
+            nlchist = [];
+            xhist = [];
 
-            % Local variables
             solver = "COBYLA";
             srname = "COBYLA";
             info_loc = NaN;
@@ -306,19 +290,8 @@ classdef cobyla_mod
             f_loc = NaN;
             xl_loc = NaN(size(x));
             xu_loc = NaN(size(x));
-            % Aeq_LOC(Meq, N)
-            % Aineq_LOC(Mineq, N)
             % AMAT(N, M_LCON); each column corresponds to a linear constraint
-            % Beq_LOC(Meq)
-            % Bineq_LOC(Mineq)
-            % BVEC(M_LCON)
-            % CHIST_LOC(MAXCHIST)
-            % CONHIST_LOC(M, MAXCONHIST)
-            % CONSTR_LOC(M)
-            % FHIST_LOC(MAXFHIST)
-            % XHIST_LOC(N, MAXXHIST)
 
-            % Sizes
             ipObj = inputParser();
             addParameter(ipObj, 'nlconstr', NaN);
             addParameter(ipObj, 'Aineq', NaN);
@@ -338,8 +311,8 @@ classdef cobyla_mod
             addParameter(ipObj, 'iprint', NaN);
             addParameter(ipObj, 'eta1', NaN);
             addParameter(ipObj, 'eta2', NaN);
-            addParameter(ipObj, 'gamma1', NaN);
-            addParameter(ipObj, 'gamma2', NaN);
+            addParameter(ipObj, 'gamma1', 0.5);
+            addParameter(ipObj, 'gamma2', 2.0);
             addParameter(ipObj, 'maxhist', NaN);
             addParameter(ipObj, 'maxfilt', NaN);
             addParameter(ipObj, 'callback_fcn', []);
@@ -362,8 +335,8 @@ classdef cobyla_mod
             iprint = ipObj.Results.iprint;
             eta1 = ipObj.Results.eta1;
             eta2 = ipObj.Results.eta2;
-            gamma1 = ipObj.Results.gamma1;
-            gamma2 = ipObj.Results.gamma2;
+            gamma1_loc = ipObj.Results.gamma1;
+            gamma2_loc = ipObj.Results.gamma2;
             maxhist = ipObj.Results.maxhist;
             maxfilt = ipObj.Results.maxfilt;
             callback_fcn = ipObj.Results.callback_fcn;
@@ -391,7 +364,6 @@ classdef cobyla_mod
             n = numel(x);
 
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(m_nlcon >= 0, "M_NLCON >= 0", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
@@ -435,8 +407,7 @@ classdef cobyla_mod
                                      "If NLCONSTR0 is present, then F0 is present", srname);
                 end
                 if ~ismember('f0', ipObj.UsingDefaults)
-                    debug_obj.assert(infnan_obj.is_nan_sp(f0) ...
-                                     || ~ismember('nlconstr0', ipObj.UsingDefaults), ...
+                    debug_obj.assert(isnan(f0) || ~ismember('nlconstr0', ipObj.UsingDefaults), ...
                                      "If F0 is present and not NaN, then NLCONSTR0 is present", ...
                                      srname);
                 end
@@ -496,8 +467,7 @@ classdef cobyla_mod
                     xl_loc = xl;
                 end
             end
-            xl_loc(linalg_obj.trueloc(infnan_obj.is_nan_sp(xl_loc) ...
-                                      | xl_loc < -consts_obj.BOUNDMAX)) = ...
+            xl_loc(linalg_obj.trueloc(isnan(xl_loc) | xl_loc < -consts_obj.BOUNDMAX)) = ...
                 -consts_obj.BOUNDMAX;
             memory_obj.alloc_ivector(mxl);
             linalg_obj.trueloc(xl_loc > -consts_obj.BOUNDMAX);
@@ -508,8 +478,7 @@ classdef cobyla_mod
                     xu_loc = xu;
                 end
             end
-            xu_loc(linalg_obj.trueloc(infnan_obj.is_nan_sp(xu_loc) ...
-                                      | xu_loc > consts_obj.BOUNDMAX)) = ...
+            xu_loc(linalg_obj.trueloc(isnan(xu_loc) | xu_loc > consts_obj.BOUNDMAX)) = ...
                 consts_obj.BOUNDMAX;
             memory_obj.alloc_ivector(mxu);
             linalg_obj.trueloc(xu_loc < consts_obj.BOUNDMAX);
@@ -532,8 +501,7 @@ classdef cobyla_mod
             % Note that EVALUATE moderates the nonlinear constraint values. Thus we also moderate the
             % bound/linear constraint values here to make CSTRV consistent.
             if ~ismember('f0', ipObj.UsingDefaults) ...
-               && ~ismember('nlconstr0', ipObj.UsingDefaults) ...
-               && all(infnan_obj.is_finite_sp(x), 'all')
+               && ~ismember('nlconstr0', ipObj.UsingDefaults) && all(isfinite(x), 'all')
                 f_loc = evaluate_obj.moderatef(f0);
                 constr_loc(m - m_nlcon + 1:m) = evaluate_obj.moderatec(nlconstr0);
             else
@@ -544,7 +512,7 @@ classdef cobyla_mod
                 % N.B.: Do NOT call FMSG, SAVEHIST, or SAVEFILT for the function/constraint evaluation at X0.
                 % They will be called during the initialization, which will read the function/constraint at X0.
             end
-            linalg_obj.maximum([consts_obj.ZERO; constr_loc]);
+            linalg_obj.maximum([0.0; constr_loc]);
 
             % If RHOBEG is present, then RHOBEG_LOC is a copy of RHOBEG; otherwise, RHOBEG_LOC takes the default
             % value for RHOBEG, taking the value of RHOEND into account. Note that RHOEND is considered only if
@@ -556,8 +524,8 @@ classdef cobyla_mod
                 % combine the evaluation of PRESENT(RHOEND) and the evaluation of IS_FINITE(RHOEND) as
                 % "IF (PRESENT(RHOEND) .AND. IS_FINITE(RHOEND))". The compiler may choose to evaluate the
                 % IS_FINITE(RHOEND) even if PRESENT(RHOEND) is false!
-                if infnan_obj.is_finite_sp(rhoend) && rhoend > 0
-                    rhobeg_loc = max(consts_obj.TEN * rhoend, consts_obj.RHOBEG_DFT);
+                if isfinite(rhoend) && rhoend > 0
+                    rhobeg_loc = max(10.0 * rhoend, consts_obj.RHOBEG_DFT);
                 else
                     rhobeg_loc = consts_obj.RHOBEG_DFT;
                 end
@@ -569,7 +537,7 @@ classdef cobyla_mod
                 rhoend_loc = rhoend;
             elseif rhobeg_loc > 0
                 rhoend_loc = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min(consts_obj.RHOEND_DFT / consts_obj.RHOBEG_DFT * rhobeg_loc, ...
                             consts_obj.RHOEND_DFT));
             else
@@ -610,31 +578,21 @@ classdef cobyla_mod
                 eta1_loc = eta1;
             elseif ~ismember('eta2', ipObj.UsingDefaults)
                 if eta2 > 0 && eta2 < 1
-                    eta1_loc = max(consts_obj.EPS, eta2 / 7.0);
+                    eta1_loc = max(eps, eta2 / 7.0);
                 end
             else
-                eta1_loc = consts_obj.TENTH;
+                eta1_loc = 0.1;
             end
 
             if ~ismember('eta2', ipObj.UsingDefaults)
                 eta2_loc = eta2;
             elseif eta1_loc > 0 && eta1_loc < 1
-                eta2_loc = (eta1_loc + consts_obj.TWO) / 3.0;
+                eta2_loc = (eta1_loc + 2.0) / 3.0;
             else
                 eta2_loc = 0.7;
             end
 
-            if ismember('gamma1', ipObj.UsingDefaults)
-                gamma1_loc = consts_obj.HALF;
-            else
-                gamma1_loc = gamma1;
-            end
 
-            if ismember('gamma2', ipObj.UsingDefaults)
-                gamma2_loc = consts_obj.TWO;
-            else
-                gamma2_loc = gamma2;
-            end
 
             if ismember('maxhist', ipObj.UsingDefaults)
                 maxhist_loc = max([maxfun_loc, n + 2, consts_obj.MAXFUN_DIM_DFT * n]);
@@ -687,7 +645,6 @@ classdef cobyla_mod
             end
             %--------------------------------------------------------------------------------------------------%
 
-            % Deallocate variables not needed any more. We prefer explicit deallocation to the automatic one.
 
 
             % Write the outputs.
@@ -703,9 +660,7 @@ classdef cobyla_mod
             % Copy XHIST_LOC to XHIST if needed.
             if nargout >= 6
                 nhist = min(nf_loc, size(xhist_loc, 2));
-                %----------------------------------------------------%
-                memory_obj.alloc_rmatrix_sp(n, nhist); % Removable in F2003.
-                %----------------------------------------------------%
+                memory_obj.alloc_rmatrix_sp(n, nhist);
                 xhist = xhist_loc(:, 1:nhist);
                 % N.B.:
                 % 0. Allocate XHIST as long as it is present, even if the size is 0; otherwise, it will be
@@ -725,18 +680,14 @@ classdef cobyla_mod
             % Copy FHIST_LOC to FHIST if needed.
             if nargout >= 7
                 nhist = min(nf_loc, numel(fhist_loc));
-                %--------------------------------------------------%
-                memory_obj.alloc_rvector_sp(nhist); % Removable in F2003.
-                %--------------------------------------------------%
+                memory_obj.alloc_rvector_sp(nhist);
                 fhist = fhist_loc(1:nhist); % The same as XHIST, we must cap FHIST at NF_LOC.
             end
 
             % Copy CHIST_LOC to CHIST if needed.
             if nargout >= 8
                 nhist = min(nf_loc, numel(chist_loc));
-                %--------------------------------------------------%
-                memory_obj.alloc_rvector_sp(nhist); % Removable in F2003.
-                %--------------------------------------------------%
+                memory_obj.alloc_rvector_sp(nhist);
                 chist = chist_loc(1:nhist); % The same as XHIST, we must cap CHIST at NF_LOC.
             end
 
@@ -749,9 +700,7 @@ classdef cobyla_mod
             % A similar comment can be made on CONSTR_LOC and NLCONSTR, which are related to CONFILT in COBYLB.
             if nargout >= 9
                 nhist = min(nf_loc, size(conhist_loc, 2));
-                %---------------------------------------------------------------%
-                memory_obj.alloc_rmatrix_sp(m_nlcon, nhist); % Removable in F2003.
-                %---------------------------------------------------------------%
+                memory_obj.alloc_rmatrix_sp(m_nlcon, nhist);
                 nlchist = ...
                     conhist_loc(m - m_nlcon + 1:m, ...
                                 1:nhist); % The same as XHIST, we must cap NLCHIST at NF_LOC.
@@ -765,36 +714,32 @@ classdef cobyla_mod
                                   + " function evaluation(s) is recorded");
             end
 
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf_loc <= maxfun_loc, "NF <= MAXFUN", srname);
-                debug_obj.assert(numel(x) == n && ~any(infnan_obj.is_nan_sp(x), 'all'), ...
+                debug_obj.assert(numel(x) == n && ~any(isnan(x), 'all'), ...
                                  "SIZE(X) == N, X does not contain NaN", srname);
                 nhist = min(nf_loc, maxhist_loc);
                 if nargout >= 6
                     debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == nhist, ...
                                      "SIZE(XHIST) == [N, NHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist), 'all'), ...
-                                     "XHIST does not contain NaN", srname);
+                    debug_obj.assert(~any(isnan(xhist), 'all'), "XHIST does not contain NaN", ...
+                                     srname);
                 end
                 if nargout >= 7
                     debug_obj.assert(numel(fhist) == nhist, "SIZE(FHIST) == NHIST", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist) ...
-                                          | infnan_obj.is_posinf_sp(fhist), 'all'), ...
+                    debug_obj.assert(~any(isnan(fhist) | fhist == Inf, 'all'), ...
                                      "FHIST does not contain NaN/+Inf", srname);
                 end
                 if nargout >= 8
                     debug_obj.assert(numel(chist) == nhist, "SIZE(CHIST) == NHIST", srname);
-                    debug_obj.assert(~any(chist < 0 | infnan_obj.is_nan_sp(chist) ...
-                                          | infnan_obj.is_posinf_sp(chist), 'all'), ...
+                    debug_obj.assert(~any(chist < 0 | isnan(chist) | chist == Inf, 'all'), ...
                                      "CHIST does not contain nonnegative values or NaN/+Inf", ...
                                      srname);
                 end
                 if nargout >= 9
                     debug_obj.assert(size(nlchist, 1) == m_nlcon && size(nlchist, 2) == nhist, ...
                                      "SIZE(NLCHIST) == [M_NLCON, NHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(nlchist) ...
-                                          | infnan_obj.is_posinf_sp(nlchist), 'all'), ...
+                    debug_obj.assert(~any(isnan(nlchist) | nlchist == Inf, 'all'), ...
                                      "NLCHIST does not contain NaN/+Inf", srname);
                 end
                 if nargout >= 7 && nargout >= 8
@@ -821,25 +766,19 @@ classdef cobyla_mod
             % However, COBYLA does not do this.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
 
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "GET_LINCON";
             idmat = NaN(numel(xl));
 
-            % Sizes
             n = numel(xl);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(Aineq, 1) == numel(bineq) && size(Aineq, 2) == n, ...
                                  "SIZE(AINEQ) == [SIZE(BINEQ), N]", srname);
@@ -848,10 +787,6 @@ classdef cobyla_mod
                 debug_obj.assert(numel(xl) == n && numel(xu) == n, "SIZE(XL) == SIZE(XU) == N", ...
                                  srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Decide the number of nontrivial constraints.
             mxl = nnz(xl > -consts_obj.BOUNDMAX);
@@ -883,17 +818,9 @@ classdef cobyla_mod
                          reshape(-Aeq.', 1, []), reshape(Aeq.', 1, []), ...
                          reshape(Aineq.', 1, [])], size(amat));
             bvec = [-xl(ixl); xu(ixu); -beq; beq; bineq];
-            %%MATLAB code:
-            %%amat = [-idmat(:, ixl), idmat(:, ixu), -Aeq', Aeq', Aineq'];
-            %%bvec = [-xl(ixl); xu(ixu); -beq; beq; bineq];
 
             % Deallocate memory.
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(amat, 1) == numel(xl) && size(amat, 2) == numel(bvec), ...
                                  "SIZE(AMAT) == [SIZE(X), SIZE(BVEC)]", srname);

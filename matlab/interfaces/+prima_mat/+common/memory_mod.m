@@ -27,8 +27,6 @@ classdef memory_mod
         function varargout = cstyle_sizeof(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.size_of_sp(varargin{:});
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.size_of_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.size_of_qp(varargin{:});
             end
@@ -47,10 +45,6 @@ classdef memory_mod
                 [varargout{1:nargout}] = obj.alloc_ivector(varargin{:});
             elseif numel(varargin) == 2 && isfloat(varargin{1}) && isvector(varargin{1})
                 [varargout{1:nargout}] = obj.alloc_rvector_sp(varargin{:});
-            elseif numel(varargin) == 2 && isfloat(varargin{1}) && isvector(varargin{1})
-                [varargout{1:nargout}] = obj.alloc_rvector_dp(varargin{:});
-            elseif numel(varargin) == 2 && isfloat(varargin{1}) && isvector(varargin{1})
-                [varargout{1:nargout}] = obj.alloc_rvector_qp(varargin{:});
             elseif numel(varargin) == 3 ...
                    && (isinteger(varargin{1}) ...
                        || isnumeric(varargin{1}) ...
@@ -61,9 +55,6 @@ classdef memory_mod
             elseif numel(varargin) == 3 && isfloat(varargin{1}) ...
                    && (~isvector(varargin{1}) && ~isscalar(varargin{1}))
                 [varargout{1:nargout}] = obj.alloc_rmatrix_sp(varargin{:});
-            elseif numel(varargin) == 3 && isfloat(varargin{1}) ...
-                   && (~isvector(varargin{1}) && ~isscalar(varargin{1}))
-                [varargout{1:nargout}] = obj.alloc_rmatrix_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.alloc_rmatrix_qp(varargin{:});
             end
@@ -74,8 +65,6 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             % Return the storage size of X in Bytes, X being a REAL(SP) scalar.
             %--------------------------------------------------------------------------------------------------%
-            % Inputs
-            % Outputs
 
             % We prefer STORAGE_SIZE to C_SIZEOF, because the former is intrinsic while the later requires the
             % intrinsic module ISO_C_BINDING.
@@ -87,8 +76,6 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             % Return the storage size of X in Bytes, X being a REAL(DP) scalar.
             %--------------------------------------------------------------------------------------------------%
-            % Inputs
-            % Outputs
 
             y = fix(whos('x').bytes / numel(x) * 8 / 8);
         end
@@ -101,8 +88,6 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             % Return the storage size of X in Bytes, X being a REAL(QP) scalar.
             %--------------------------------------------------------------------------------------------------%
-            % Inputs
-            % Outputs
 
             y = fix(whos('x').bytes / numel(x) * 8 / 8);
         end
@@ -115,11 +100,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_RVECTOR_SP";
 
             % Preconditions (checked even not debugging)
@@ -152,11 +134,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_RMATRIX_SP";
 
             % Preconditions (checked even not debugging)
@@ -184,11 +163,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_RVECTOR_DP";
 
             % Preconditions (checked even not debugging)
@@ -218,11 +194,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_RMATRIX_DP";
 
             % Preconditions (checked even not debugging)
@@ -253,11 +226,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_RVECTOR_QP";
 
             % Preconditions (checked even not debugging)
@@ -287,11 +257,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_RMATRIX_QP";
 
             % Preconditions (checked even not debugging)
@@ -320,11 +287,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_LVECTOR";
 
             % Preconditions (checked even not debugging)
@@ -351,11 +315,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_IVECTOR";
 
             % Preconditions (checked even not debugging)
@@ -382,11 +343,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_IMATRIX";
 
             % Preconditions (checked even not debugging)
@@ -419,11 +377,8 @@ classdef memory_mod
             %--------------------------------------------------------------------------------------------------%
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % Outputs
 
-            % Local variables
             srname = "ALLOC_CHARACTER";
 
             % Preconditions (checked even not debugging)

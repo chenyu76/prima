@@ -35,19 +35,14 @@ classdef history_mod
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
 
-            % Inputs
 
-            % In-outputs
 
-            % Outputs
             chist = [];
             conhist = [];
 
-            % Local variables
             srname = "PREHIST";
             % INTEGER(IK) may overflow if IK corresponds to the 16-bit integer.
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'output_chist', false);
             addParameter(ipObj, 'm', NaN);
@@ -71,10 +66,6 @@ classdef history_mod
                                  "M, OUTPUT_CONHIST, and CONHIST are all present or all absent", ...
                                  srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Save the input value of MAXHIST for debugging.
             maxhist_in = maxhist;
@@ -120,11 +111,6 @@ classdef history_mod
                                                 * linalg_obj.logical_to_int(output_conhist));
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(maxhist >= 0 && maxhist <= maxhist_in, ...
                                  "0 <= MAXHIST <= MAXHIST_IN", srname);
@@ -167,17 +153,12 @@ classdef history_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Inputs
 
-            % In-outputs
 
-            % Local variables
             srname = "SAVEHIST";
 
-            % Sizes
             maxxhist = size(xhist, 2);
             maxfhist = numel(fhist);
             ipObj = inputParser();
@@ -202,7 +183,6 @@ classdef history_mod
             end
             maxhist = max([maxxhist, maxfhist, maxchist, maxconhist]);
 
-            % Preconditions
             if consts_obj.DEBUGGING % Called after each function evaluation when debugging; can be expensive.
                 % Check the presence of CSTRV, CHIST, CONSTR, CONHIST.
                 debug_obj.assert(~ismember('cstrv', ipObj.UsingDefaults) ...
@@ -231,11 +211,11 @@ classdef history_mod
                 end
                 % Check the values of XHIST, FHIST, CHIST, CONHIST, up to the (NF - 1)th position.
                 % As long as this subroutine is called, XHIST contains only finite values.
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xhist(:, 1:min(nf - 1, maxxhist))), ...
-                                     'all'), "XHIST is finite", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf - 1, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf - 1, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(all(isfinite(xhist(:, 1:min(nf - 1, maxxhist))), 'all'), ...
+                                 "XHIST is finite", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf - 1, maxfhist))) ...
+                                      | fhist(1:min(nf - 1, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 if ~ismember('chist', ipObj.UsingDefaults)
                     debug_obj.assert(~any(chist(1:min(nf - 1, maxchist)) < 0, 'all'), ...
                                      "CHIST does not contain negative values", srname);
@@ -246,21 +226,15 @@ classdef history_mod
                     %------------------------------------------------------------------------------------------%
                 end
                 if ~ismember('conhist', ipObj.UsingDefaults)
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(conhist(:, ...
-                                                                       1:min(nf - 1, ...
-                                                                             maxconhist))) ...
-                                          | infnan_obj.is_posinf_sp(conhist(:, ...
-                                                                            1:min(nf - 1, ...
-                                                                                  maxconhist))), ...
+                    debug_obj.assert(~any(isnan(conhist(:, 1:min(nf - 1, maxconhist))) ...
+                                          | conhist(:, 1:min(nf - 1, maxconhist)) == Inf, ...
                                           'all'), "CONHIST does not contain NaN/Inf", srname);
                 end
                 % Check the values of X, F, CSTRV, CONSTR.
                 % X does not contain NaN if X0 does not and the trust-region/geometry steps are proper.
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(x), 'all'), "X does not contain NaN", ...
-                                 srname);
+                debug_obj.assert(~any(isnan(x), 'all'), "X does not contain NaN", srname);
                 % F cannot be NaN/+Inf due to the moderated extreme barrier.
-                debug_obj.assert(~(infnan_obj.is_nan_sp(f) || infnan_obj.is_posinf_sp(f)), ...
-                                 "F is not NaN/+Inf", srname);
+                debug_obj.assert(~(isnan(f) || f == Inf), "F is not NaN/+Inf", srname);
                 if ~ismember('cstrv', ipObj.UsingDefaults)
                     debug_obj.assert(~(cstrv < 0), "CSTRV is not negative", srname);
                     %------------------------------------------------------------------------------------------%
@@ -270,15 +244,10 @@ classdef history_mod
                 end
                 if ~ismember('constr', ipObj.UsingDefaults)
                     % CONSTR cannot contain NaN/+Inf due to the moderated extreme barrier.
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(constr) ...
-                                          | infnan_obj.is_posinf_sp(constr), 'all'), ...
+                    debug_obj.assert(~any(isnan(constr) | constr == Inf, 'all'), ...
                                      "CONSTR does not contain NaN/+Inf", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Save the history. Note that NF may exceed the maximal amount of history to save. We save X and F
             % at the position indexed by MODULO(NF - 1, MAXHIST) + 1. When the solver terminates, the history
@@ -298,21 +267,16 @@ classdef history_mod
                 conhist(:, mod(nf - 1, maxconhist) + 1) = constr;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING % Called after each function evaluation when debugging; can be expensive.
                 debug_obj.assert(size(xhist, 1) == numel(x) && size(xhist, 2) == maxxhist, ...
                                  "SIZE(XHIST) == [SIZE(X), MAXXHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
                 debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                      | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 if ~ismember('chist', ipObj.UsingDefaults)
                     debug_obj.assert(numel(chist) == maxchist, "SIZE(CHIST) == MAXCHIST", srname);
                     debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0, 'all'), ...
@@ -328,12 +292,9 @@ classdef history_mod
                     debug_obj.assert(size(conhist, 1) == numel(constr) ...
                                      && size(conhist, 2) == maxconhist, ...
                                      "SIZE(CONHIST) == [SIZE(CONSTR), MAXCONHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(conhist(:, ...
-                                                                       1:min(nf, maxconhist))) ...
-                                          | infnan_obj.is_posinf_sp(conhist(:, ...
-                                                                            1:min(nf, ...
-                                                                                  maxconhist))), ...
-                                          'all'), "CONHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(conhist(:, 1:min(nf, maxconhist))) ...
+                                          | conhist(:, 1:min(nf, maxconhist)) == Inf, 'all'), ...
+                                     "CONHIST does not contain NaN/+Inf", srname);
                 end
 
                 % The following code checks that XHIST does not contain a segment that repeats. If such a segment
@@ -378,17 +339,12 @@ classdef history_mod
             % This subroutine arranges FHIST, XHIST, CHIST, and CONHIST in the chronological order.
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             debug_obj = prima_mat.common.debug_mod();
 
-            % Inputs
 
-            % In-outputs
 
-            % Local variables
             srname = "RANGEHIST";
 
-            % Sizes
             n = size(xhist, 1);
             maxxhist = size(xhist, 2);
             maxfhist = numel(fhist);
@@ -412,7 +368,6 @@ classdef history_mod
             end
             maxhist = max([maxxhist, maxfhist, maxconhist, maxchist]);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 % Check the sizes of XHIST, FHIST, CHIST, CONHIST.
                 debug_obj.assert(n >= 1, "SIZE(XHIST, 1) >= 1", srname);
@@ -425,12 +380,12 @@ classdef history_mod
                 debug_obj.assert(maxconhist * (maxconhist - maxhist) == 0, ...
                                  "SIZE(CONHIST, 2) == 0 or MAXHIST", srname);
                 % Check the values of XHIST, FHIST, CHIST, CONHIST.
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                      | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 if ~ismember('chist', ipObj.UsingDefaults)
                     debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0, 'all'), ...
                                      "CHIST does not contain negative values", srname);
@@ -441,18 +396,11 @@ classdef history_mod
                     %------------------------------------------------------------------------------------------%
                 end
                 if ~ismember('conhist', ipObj.UsingDefaults)
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(conhist(:, ...
-                                                                       1:min(nf, maxconhist))) ...
-                                          | infnan_obj.is_posinf_sp(conhist(:, ...
-                                                                            1:min(nf, ...
-                                                                                  maxconhist))), ...
-                                          'all'), "CONHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(conhist(:, 1:min(nf, maxconhist))) ...
+                                          | conhist(:, 1:min(nf, maxconhist)) == Inf, 'all'), ...
+                                     "CONHIST does not contain NaN/+Inf", srname);
                 end
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % The ranging should be done only if 0 < MAXXHIST < NF. Otherwise, it leads to errors/wrong results.
             if maxxhist > 0 && maxxhist < nf
@@ -487,21 +435,16 @@ classdef history_mod
                 chist = [chist(khist + 1:maxchist); chist(1:khist)];
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                  "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
                 debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(fhist(1:min(nf, maxfhist))) ...
-                                      | infnan_obj.is_posinf_sp(fhist(1:min(nf, maxfhist))), ...
-                                      'all'), "FHIST does not contain NaN/+Inf", srname);
+                debug_obj.assert(~any(isnan(fhist(1:min(nf, maxfhist))) ...
+                                      | fhist(1:min(nf, maxfhist)) == Inf, 'all'), ...
+                                 "FHIST does not contain NaN/+Inf", srname);
                 if ~ismember('chist', ipObj.UsingDefaults)
                     debug_obj.assert(numel(chist) == maxchist, "SIZE(CHIST) == MAXCHIST", srname);
                     debug_obj.assert(~any(chist(1:min(nf, maxchist)) < 0, 'all'), ...
@@ -515,12 +458,9 @@ classdef history_mod
                 if ~ismember('conhist', ipObj.UsingDefaults)
                     debug_obj.assert(size(conhist, 1) == m && size(conhist, 2) == maxconhist, ...
                                      "SIZE(CONHIST) == [M, MAXCONHIST]", srname);
-                    debug_obj.assert(~any(infnan_obj.is_nan_sp(conhist(:, ...
-                                                                       1:min(nf, maxconhist))) ...
-                                          | infnan_obj.is_posinf_sp(conhist(:, ...
-                                                                            1:min(nf, ...
-                                                                                  maxconhist))), ...
-                                          'all'), "CONHIST does not contain NaN/+Inf", srname);
+                    debug_obj.assert(~any(isnan(conhist(:, 1:min(nf, maxconhist))) ...
+                                          | conhist(:, 1:min(nf, maxconhist)) == Inf, 'all'), ...
+                                     "CONHIST does not contain NaN/+Inf", srname);
                 end
             end
 

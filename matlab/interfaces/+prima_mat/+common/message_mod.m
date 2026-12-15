@@ -45,11 +45,8 @@ classdef message_mod
             linalg_obj = prima_mat.common.linalg_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Compulsory inputs
 
-            % Optional inputs
 
-            % Local variables
             newline_custom = newline;
             srname = "RETMSG";
             funit = NaN; % File storage unit for the writing. Should be an integer of default kind.
@@ -59,15 +56,10 @@ classdef message_mod
                  infos_obj.NAN_INF_X, infos_obj.NAN_INF_MODEL, infos_obj.DAMAGING_ROUNDING, ...
                  infos_obj.NO_SPACE_BETWEEN_BOUNDS, infos_obj.ZERO_LINEAR_CONSTRAINT].';
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(any(info == valid_exit_flags, 'all'), "The exit flag is valid", ...
                                  srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if abs(iprint) < 1 % No printing
                 return
@@ -96,10 +88,10 @@ classdef message_mod
                 cstrv_loc = cstrv;
             elseif ~ismember('constr', ipObj.UsingDefaults)
                 cstrv_loc = ...
-                    linalg_obj.maximum([consts_obj.ZERO
+                    linalg_obj.maximum([0.0
                                         -constr]); % N.B.: We assume that the constraint is CONSTR >= 0.
             else
-                cstrv_loc = consts_obj.ZERO;
+                cstrv_loc = 0.0;
             end
 
             % Decide the return message.
@@ -183,10 +175,6 @@ classdef message_mod
             else
                 fprint_obj.fprint(message, 'funit', funit, 'faction', "append");
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -199,17 +187,10 @@ classdef message_mod
             linalg_obj = prima_mat.common.linalg_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Compulsory inputs
 
-            % Optional inputs
 
-            % Local variables
             newline_custom = newline;
             funit = NaN; % Logical unit for the writing. Should be an integer of default kind.
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if abs(iprint) < 2 % No printing
                 return
@@ -240,10 +221,10 @@ classdef message_mod
                 cstrv_loc = cstrv;
             elseif ~ismember('constr', ipObj.UsingDefaults)
                 cstrv_loc = ...
-                    linalg_obj.maximum([consts_obj.ZERO
+                    linalg_obj.maximum([0.0
                                         -constr]); % N.B.: We assume that the constraint is CONSTR >= 0.
             else
-                cstrv_loc = consts_obj.ZERO;
+                cstrv_loc = 0.0;
             end
 
             if ismember('cpen', ipObj.UsingDefaults)
@@ -304,10 +285,6 @@ classdef message_mod
             else
                 fprint_obj.fprint(message, 'funit', funit, 'faction', "append");
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -319,17 +296,10 @@ classdef message_mod
             fprint_obj = prima_mat.common.fprint_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Compulsory inputs
 
-            % Optional inputs
 
-            % Local variables
             newline_custom = newline;
             funit = NaN; % Logical unit for the writing. Should be an integer of default kind.
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if abs(iprint) < 2 % No printing
                 return
@@ -357,10 +327,6 @@ classdef message_mod
             else
                 fprint_obj.fprint(message, 'funit', funit, 'faction', "append");
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 
@@ -373,19 +339,12 @@ classdef message_mod
             linalg_obj = prima_mat.common.linalg_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Compulsory inputs
             % `state` is a string indicating the solver's state when the function evaluation is invoked. Its
             % value can be 'Initialization', 'Trust region', 'Geometry', or 'Rescue'.
 
-            % Optional inputs
 
-            % Local variables
             newline_custom = newline;
             funit = NaN; % Logical unit for the writing. Should be an integer of default kind.
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             if abs(iprint) < 3 % No printing
                 return
@@ -414,10 +373,10 @@ classdef message_mod
                 cstrv_loc = cstrv;
             elseif ~ismember('constr', ipObj.UsingDefaults)
                 cstrv_loc = ...
-                    linalg_obj.maximum([consts_obj.ZERO
+                    linalg_obj.maximum([0.0
                                         -constr]); % N.B.: We assume that the constraint is CONSTR >= 0.
             else
-                cstrv_loc = consts_obj.ZERO;
+                cstrv_loc = 0.0;
             end
 
             delta_message = ...
@@ -465,10 +424,6 @@ classdef message_mod
             else
                 fprint_obj.fprint(message, 'funit', funit, 'faction', "append");
             end
-
-            %====================%
-            %  Calculation ends  %
-            %====================%
         end
 
 

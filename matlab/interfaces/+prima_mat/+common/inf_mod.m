@@ -29,8 +29,6 @@ classdef inf_mod
         function varargout = is_finite(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.is_finite_sp(varargin{:});
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.is_finite_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.is_finite_qp(varargin{:});
             end
@@ -38,8 +36,6 @@ classdef inf_mod
         function varargout = is_posinf(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.is_posinf_sp(varargin{:});
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.is_posinf_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.is_posinf_qp(varargin{:});
             end
@@ -47,8 +43,6 @@ classdef inf_mod
         function varargout = is_neginf(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.is_neginf_sp(varargin{:});
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.is_neginf_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.is_neginf_qp(varargin{:});
             end
@@ -56,8 +50,6 @@ classdef inf_mod
         function varargout = is_inf(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.is_inf_sp(varargin{:});
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.is_inf_dp(varargin{:});
             else
                 [varargout{1:nargout}] = obj.is_inf_qp(varargin{:});
             end

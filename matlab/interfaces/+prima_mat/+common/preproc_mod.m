@@ -34,25 +34,19 @@ classdef preproc_mod
             %--------------------------------------------------------------------------------------------------%
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             memory_obj = prima_mat.common.memory_mod();
             string_obj = prima_mat.common.string_mod();
 
-            % Compulsory inputs
 
-            % Optional inputs
 
-            % Compulsory in-outputs
 
             % Optional in-outputs
 
-            % Local variables
             srname = "PREPROC";
             % INTEGER(IK) may overflow if IK corresponds to the 16-bit integer.
             % INTEGER(IK) may overflow if IK corresponds to the 16-bit integer.
 
-            % Preconditions
             ipObj = inputParser();
             addParameter(ipObj, 'm', NaN);
             addParameter(ipObj, 'npt', NaN);
@@ -113,7 +107,7 @@ classdef preproc_mod
                     debug_obj.validate(~ismember('xl', ipObj.UsingDefaults) ...
                                        && ~ismember('xu', ipObj.UsingDefaults), ...
                                        "XL and XU are present if the solver is BOBYQA", srname);
-                    debug_obj.validate(all(xu - xl >= consts_obj.TWO * consts_obj.EPS, 'all'), ...
+                    debug_obj.validate(all(xu - xl >= 2.0 * eps, 'all'), ...
                                        "MINVAL(XU-XL) > 2*EPS", srname);
                 end
                 debug_obj.validate(~ismember('honour_x0', ipObj.UsingDefaults) ...
@@ -131,10 +125,6 @@ classdef preproc_mod
                 % %    & (lower(solver) == 'bobyqa' .or. lower(solver) == 'lincoa' .or. lower(solver) == 'cobyla'), &
                 % %    & 'HONOUR_X0 is present if and only if the solver is BOBYQA, LINCOA, or COBYLA', srname)
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Read M, if necessary
             if string_obj.lower(solver) == "cobyla" && ~ismember('m', ipObj.UsingDefaults)
@@ -171,7 +161,7 @@ classdef preproc_mod
             case "cobyla"
                 min_maxfun = n + 2;
                 min_maxfun_str = "N + 2";
-            otherwise % CASE ('NEWUOA', 'BOBYQA', 'LINCOA')
+            otherwise
                 min_maxfun = n + 3;
                 min_maxfun_str = "N + 3";
             end
@@ -180,9 +170,7 @@ classdef preproc_mod
                 if maxfun > 0
                     maxfun = min_maxfun;
                 else % We assume that non-positive values of MAXFUN are produced by overflow.
-                    maxfun = ...
-                        fix(max(min_maxfun, ...
-                                fortran.power(10, 4))); %%MATLAB: maxfun =  max(min_maxfun, 10^4);
+                    maxfun = fix(max(min_maxfun, fortran.power(10, 4)));
                     % N.B.: Do NOT set MAXFUN to HUGE(MAXFUN), as it may cause overflow and infinite cycling
                     % when used as the upper bound of DO loops. This occurred on 20240225 with gfortran 13. See
                     % https://fortran-lang.discourse.group/t/loop-variable-reaching-integer-huge-causes-infinite-loop
@@ -207,7 +195,7 @@ classdef preproc_mod
             maxhist = min(maxhist, maxfun); % MAXHIST > MAXFUN is never needed.
 
             % Validate FTARGET
-            if infnan_obj.is_nan_sp(ftarget) % No warning if FTARGET is NaN, which is interpreted as no target function value is provided.
+            if isnan(ftarget) % No warning if FTARGET is NaN, which is interpreted as no target function value is provided.
                 ftarget = -realmax;
             end
 
@@ -294,7 +282,7 @@ classdef preproc_mod
                 eta2_in = eta2;
                 % Take ETA1 into account if it has a valid value.
                 if eta1 >= 0 && eta1 < 1
-                    eta2 = (eta1 + consts_obj.TWO) / 3.0;
+                    eta2 = (eta1 + 2.0) / 3.0;
                 else
                     eta2 = consts_obj.ETA2_DFT;
                 end
@@ -319,8 +307,7 @@ classdef preproc_mod
                                   + string_obj.real2str_scalar(gamma1));
             end
 
-            if ~(infnan_obj.is_finite_sp(gamma2) ...
-                 && gamma2 >= 1) % GAMMA2 = NaN falls into this case.
+            if ~(isfinite(gamma2) && gamma2 >= 1) % GAMMA2 = NaN falls into this case.
                 gamma2_in = gamma2;
                 gamma2 = consts_obj.GAMMA2_DFT;
                 debug_obj.warning(solver, ...
@@ -336,10 +323,9 @@ classdef preproc_mod
 
             % Revise the default values for RHOBEG/RHOEND according to the solver.
             if string_obj.lower(solver) == "bobyqa"
-                rhobeg_default = ...
-                    max(consts_obj.EPS, min(consts_obj.RHOBEG_DFT, min(xu - xl) / 4.0));
+                rhobeg_default = max(eps, min(consts_obj.RHOBEG_DFT, min(xu - xl) / 4.0));
                 rhoend_default = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min(consts_obj.RHOEND_DFT / consts_obj.RHOBEG_DFT * rhobeg_default, ...
                             consts_obj.RHOEND_DFT));
             else
@@ -350,7 +336,7 @@ classdef preproc_mod
             if string_obj.lower(solver) == "bobyqa"
                 % Do NOT merge the IF below into the ELSEIF above! Otherwise, XU and XL may be accessed even if
                 % the solver is not BOBYQA, because the logical evaluation is not short-circuit.
-                if rhobeg > min(xu - xl) / consts_obj.TWO
+                if rhobeg > min(xu - xl) / 2.0
                     % Do NOT make this revision if RHOBEG not positive or not finite, because otherwise RHOBEG
                     % will get a huge value when XU or XL contains huge values that indicate unbounded variables.
                     rhobeg = min(xu - xl) / 4.0; % Here, we do not take RHOBEG_DEFAULT.
@@ -363,12 +349,11 @@ classdef preproc_mod
                 end
             end
 
-            if ~(infnan_obj.is_finite_sp(rhobeg) && rhobeg > 0) % RHOBEG = NaN falls into this case.
+            if ~(isfinite(rhobeg) && rhobeg > 0) % RHOBEG = NaN falls into this case.
                 % Take RHOEND into account if it has a valid value. We do not do this if the solver is BOBYQA,
                 % which requires that RHOBEG <= (XU-XL)/2.
-                if infnan_obj.is_finite_sp(rhoend) && rhoend > 0 ...
-                   && string_obj.lower(solver) ~= "bobyqa"
-                    rhobeg = max(consts_obj.TEN * rhoend, rhobeg_default);
+                if isfinite(rhoend) && rhoend > 0 && string_obj.lower(solver) ~= "bobyqa"
+                    rhobeg = max(10.0 * rhoend, rhobeg_default);
                 else
                     rhobeg = rhobeg_default;
                 end
@@ -378,10 +363,10 @@ classdef preproc_mod
                                   + string_obj.real2str_scalar(rhobeg));
             end
 
-            if ~(infnan_obj.is_finite_sp(rhoend) && rhoend >= 0 ...
+            if ~(isfinite(rhoend) && rhoend >= 0 ...
                  && rhoend <= rhobeg) % RHOEND = NaN falls into this case.
                 rhoend = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min(consts_obj.RHOEND_DFT / consts_obj.RHOBEG_DFT * rhobeg, ...
                             rhoend_default));
                 debug_obj.warning(solver, ...
@@ -402,23 +387,14 @@ classdef preproc_mod
                     % N.B.: The following revision is valid only if XL <= X0 <= XU and RHOBEG <= MINVAL(XU-XL)/2,
                     % which should hold at this point due to the revision of RHOBEG and moderation of X0.
                     % The cases below are mutually exclusive in precise arithmetic as MINVAL(XU-XL) >= 2*RHOBEG.
-                    mask00 = x0 <= xl + consts_obj.HALF * rhobeg;
+                    mask00 = x0 <= xl + 0.5 * rhobeg;
                     mask01 = ~mask00 & x0 < xl + rhobeg;
                     x0(mask00) = xl(mask00);
                     x0(mask01) = xl(mask01) + rhobeg;
-                    mask00 = x0 >= xu - consts_obj.HALF * rhobeg;
+                    mask00 = x0 >= xu - 0.5 * rhobeg;
                     mask01 = ~mask00 & x0 > xu - rhobeg;
                     x0(mask00) = xu(mask00);
                     x0(mask01) = xu(mask01) - rhobeg;
-                    %%MATLAB code:
-                    %%lbx = (x0 <= xl + 0.5 * rhobeg);
-                    %%lbx_plus = (x0 > xl + 0.5 * rhobeg .and. x0 < xl + rhobeg);
-                    %%ubx = (x0 >= xu - 0.5 * rhobeg);
-                    %%ubx_minus = (x0 < xu - 0.5 * rhobeg .and. x0 > xu - rhobeg);
-                    %%x0(lbx) = xl(lbx);
-                    %%x0(lbx_plus) = xl(lbx_plus) + rhobeg;
-                    %%x0(ubx) = xu(ubx);
-                    %%x0(ubx_minus) = xu(ubx_minus) - rhobeg;
 
                     if any(abs(x0_in - x0) > 0, 'all')
                         debug_obj.warning(solver, ...
@@ -431,24 +407,18 @@ classdef preproc_mod
                 % Revise RHOBEG if needed.
                 % N.B.: If X0 has been revised above (i.e., HONOUR_X0 is FALSE), then the following revision
                 % is unnecessary in precise arithmetic. However, it may still be needed due to rounding errors.
-                lbx = ...
-                    infnan_obj.is_finite_sp(xl) ...
-                    & x0 - xl ...
-                      <= consts_obj.EPS * max(consts_obj.ONE, abs(xl)); % X0 essentially equals XL
-                ubx = ...
-                    infnan_obj.is_finite_sp(xu) ...
-                    & x0 - xu ...
-                      >= -consts_obj.EPS * max(consts_obj.ONE, abs(xu)); % X0 essentially equals XU
+                lbx = isfinite(xl) & x0 - xl <= eps * max(1.0, abs(xl)); % X0 essentially equals XL
+                ubx = isfinite(xu) & x0 - xu >= -eps * max(1.0, abs(xu)); % X0 essentially equals XU
                 x0(linalg_obj.trueloc(lbx)) = xl(linalg_obj.trueloc(lbx));
                 x0(linalg_obj.trueloc(ubx)) = xu(linalg_obj.trueloc(ubx));
                 rhobeg = ...
-                    max(consts_obj.EPS, ...
+                    max(eps, ...
                         min([rhobeg; x0(linalg_obj.falseloc(lbx)) - xl(linalg_obj.falseloc(lbx))
                              xu(linalg_obj.falseloc(ubx)) - x0(linalg_obj.falseloc(ubx))], [], ...
                             'all'));
-                if rhobeg_in - rhobeg > consts_obj.EPS * max(consts_obj.ONE, rhobeg_in)
+                if rhobeg_in - rhobeg > eps * max(1.0, rhobeg_in)
                     rhoend = ...
-                        max(consts_obj.EPS, ...
+                        max(eps, ...
                             min(rhoend / rhobeg_in * rhobeg, ...
                                 rhoend)); % We do not revise RHOEND unless RHOBEG is truly revised.
                     if has_rhobeg
@@ -466,8 +436,8 @@ classdef preproc_mod
 
             % The following revision may update RHOBEG and RHOEND slightly. It particularly prevents
             % RHOEND > RHOBEG due to rounding errors, which would not be accepted by the solvers.
-            rhobeg = max(rhobeg, consts_obj.EPS);
-            rhoend = min(max(rhoend, consts_obj.EPS), rhobeg);
+            rhobeg = max(rhobeg, eps);
+            rhoend = min(max(rhoend, eps), rhobeg);
 
             % Validate CTOL (it can be 0)
             if ~ismember('ctol', ipObj.UsingDefaults)
@@ -498,11 +468,6 @@ classdef preproc_mod
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.validate(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", solver);
                 debug_obj.validate(maxhist >= 0 && maxhist <= maxfun, "0 <= MAXHIST <= MAXFUN", ...
@@ -524,10 +489,9 @@ classdef preproc_mod
                                    "0 < GAMMA1 < 1 < GAMMA2", solver);
                 debug_obj.validate(rhobeg >= rhoend && rhoend > 0, "RHOBEG >= RHOEND > 0", solver);
                 if string_obj.lower(solver) == "bobyqa"
-                    debug_obj.validate(all(rhobeg <= (xu - xl) ./ consts_obj.TWO, 'all'), ...
+                    debug_obj.validate(all(rhobeg <= (xu - xl) ./ 2.0, 'all'), ...
                                        "RHOBEG <= MINVAL(XU-XL)/2", solver);
-                    debug_obj.validate(all(infnan_obj.is_finite_sp(x0), 'all'), "X0 is finite", ...
-                                       solver);
+                    debug_obj.validate(all(isfinite(x0), 'all'), "X0 is finite", solver);
                     debug_obj.validate(all(x0 >= xl & (x0 <= xl | x0 - xl >= rhobeg), 'all'), ...
                                        "X0 == XL or X0 - XL >= RHOBEG", solver);
                     debug_obj.validate(all(x0 <= xu & (x0 >= xu | xu - x0 >= rhobeg), 'all'), ...

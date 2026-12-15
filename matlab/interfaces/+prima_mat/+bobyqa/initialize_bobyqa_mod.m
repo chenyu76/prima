@@ -44,50 +44,31 @@ classdef initialize_bobyqa_mod
             % INFO = NAN_INF_F: return because F is either NaN or +Inf
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             checkexit_obj = prima_mat.common.checkexit_mod();
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
             evaluate_obj = prima_mat.common.evaluate_mod();
             history_obj = prima_mat.common.history_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             message_obj = prima_mat.common.message_mod();
             powalg_obj = prima_mat.common.powalg_mod();
             xinbd_obj = prima_mat.common.xinbd_mod();
 
 
-            % Inputs
-            % N.B.: INTENT cannot be specified if a dummy procedure is not a POINTER
-            % XL(N)
-            % XU(N)
 
-            % In-outputs
-            % X(N)
 
-            % Outputs
-            % IJ(2, MAX(0_IK, NPT-2*N-1_IK))
-            % FVAL(NPT)
-            % SL(N)
-            % SU(N)
-            % XBASE(N)
-            % XHIST(N, MAXXHIST)
-            % XPT(N, NPT)
 
-            % Local variables
             solver = "BOBYQA";
             srname = "INITIALIZE";
             evaluated = false(size(xpt, 2), 1);
             x = NaN(size(xpt, 1), 1);
 
-            % Sizes.
             n = size(xpt, 1);
             npt = size(xpt, 2);
             maxxhist = size(xhist, 2);
             maxfhist = numel(fhist);
             maxhist = max(maxxhist, maxfhist);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(abs(iprint) <= 3, "IPRINT is 0, 1, -1, 2, -2, 3, or -3", srname);
                 debug_obj.assert(n >= 1, "N >= 1", srname);
@@ -98,7 +79,7 @@ classdef initialize_bobyqa_mod
                                  srname);
                 debug_obj.assert(numel(xl) == n && numel(xu) == n, "SIZE(XL) == N == SIZE(XU)", ...
                                  srname);
-                debug_obj.assert(numel(x0) == n && all(infnan_obj.is_finite_sp(x0), 'all'), ...
+                debug_obj.assert(numel(x0) == n && all(isfinite(x0), 'all'), ...
                                  "SIZE(X0) == N, X0 is finite", srname);
                 debug_obj.assert(all(x0 >= xl & (x0 <= xl | x0 - xl >= rhobeg), 'all'), ...
                                  "X0 == XL or X0 - XL >= RHOBEG", srname);
@@ -110,10 +91,6 @@ classdef initialize_bobyqa_mod
                 debug_obj.assert(maxfhist * (maxfhist - maxhist) == 0, ...
                                  "SIZE(FHIST) == 0 or MAXHIST", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Initialize INFO to the default value. At return, an INFO different from this value will indicate
             % an abnormal return.
@@ -130,23 +107,14 @@ classdef initialize_bobyqa_mod
             mask01 = ~mask00;
             sl(mask00) = min(sl(mask00), -rhobeg);
             x0(mask01) = xl(mask01);
-            sl(mask01) = consts_obj.ZERO;
+            sl(mask01) = 0.0;
             su(mask01) = xu(mask01) - xl(mask01);
             mask00 = su > 0;
             mask01 = ~mask00;
             su(mask00) = max(su(mask00), rhobeg);
             x0(mask01) = xu(mask01);
             sl(mask01) = xl(mask01) - xu(mask01);
-            su(mask01) = consts_obj.ZERO;
-            %%MATLAB code for revising X, SL, and SU:
-            %%sl(sl < 0) = min(sl(sl < 0), -rhobeg);
-            %%x0(sl >= 0) = xl(sl >= 0);
-            %%sl(sl >= 0) = 0;
-            %%su(sl >= 0) = xu(sl >= 0) - xl(sl >= 0);
-            %%su(su > 0) = max(su(su > 0), rhobeg);
-            %%x0(su <= 0) = xu(su <= 0);
-            %%sl(su <= 0) = xl(su <= 0) - xu(su <= 0);
-            %%su(su <= 0) = 0;
+            su(mask01) = 0.0;
 
             % Initialize XBASE to X0.
             xbase = x0;
@@ -161,12 +129,12 @@ classdef initialize_bobyqa_mod
             % N.B.: 1. Initializing them to NaN would be more reasonable (NaN is not available in Fortran).
             % 2. Do not initialize the models if the current initialization aborts due to abnormality. Otherwise,
             % errors or exceptions may occur, as FVAL and XPT etc are uninitialized.
-            xhist(:) = -consts_obj.REALMAX;
-            fhist(:) = consts_obj.REALMAX;
-            fval(:) = consts_obj.REALMAX;
+            xhist(:) = -realmax;
+            fhist(:) = realmax;
+            fval(:) = realmax;
 
             % Set XPT(:, 2 : N+1)
-            xpt(:) = consts_obj.ZERO;
+            xpt(:) = 0.0;
             for k = 1:n
                 xpt(k, k + 1) = rhobeg;
                 if su(k) <= 0 % SU(K) == 0
@@ -177,10 +145,10 @@ classdef initialize_bobyqa_mod
             for k = 1:min(npt - n - 1, n)
                 xpt(k, k + n + 1) = -rhobeg;
                 if sl(k) >= 0 % SL(K) == 0
-                    xpt(k, k + n + 1) = min(consts_obj.TWO * rhobeg, su(k));
+                    xpt(k, k + n + 1) = min(2.0 * rhobeg, su(k));
                 end
                 if su(k) <= 0 % SU(K) == 0
-                    xpt(k, k + n + 1) = max(-consts_obj.TWO * rhobeg, sl(k));
+                    xpt(k, k + n + 1) = max(-2.0 * rhobeg, sl(k));
                 end
             end
 
@@ -266,13 +234,7 @@ classdef initialize_bobyqa_mod
             % Set NF, KOPT
             nf = nnz(evaluated);
             kopt = fortran.minloc(fval, 'mask', evaluated, 'dim', 1);
-            %%MATLAB: fopt = min(fval(evaluated)); kopt = find(evaluated & ~(fval > fopt), 1, 'first');
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(nf <= npt, "NF <= NPT", srname);
                 debug_obj.assert(kopt >= 1 && kopt <= npt, "1 <= KOPT <= NPT", srname);
@@ -281,28 +243,25 @@ classdef initialize_bobyqa_mod
                 debug_obj.assert(all(ij >= 1 & ij <= n, 'all'), "1 <= IJ <= N", srname);
                 debug_obj.assert(all(ij(1, :).' ~= ij(2, :).', 'all'), "IJ(1, :) /= IJ(2, :)", ...
                                  srname);
-                debug_obj.assert(numel(xbase) == n ...
-                                 && all(infnan_obj.is_finite_sp(xbase), 'all'), ...
+                debug_obj.assert(numel(xbase) == n && all(isfinite(xbase), 'all'), ...
                                  "SIZE(XBASE) == N, XBASE is finite", srname);
                 debug_obj.assert(all(xbase >= xl & xbase <= xu, 'all'), "XL <= XBASE <= XU", ...
                                  srname);
                 debug_obj.assert(size(xpt, 1) == n && size(xpt, 2) == npt, ...
                                  "SIZE(XPT) == [N, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(all(xpt >= sl, 'all') && all(xpt <= su, 'all'), ...
                                  "SL <= XPT <= SU", srname);
                 debug_obj.assert(numel(fval) == npt ...
-                                 && ~any(evaluated ...
-                                         & (infnan_obj.is_nan_sp(fval) ...
-                                            | infnan_obj.is_posinf_sp(fval)), 'all'), ...
+                                 && ~any(evaluated & (isnan(fval) | fval == Inf), 'all'), ...
                                  "SIZE(FVAL) == NPT and FVAL is not NaN or +Inf", srname);
                 debug_obj.assert(~any(evaluated & fval < fval(kopt), 'all'), ...
                                  "FVAL(KOPT) = MINVAL(FVAL)", srname);
                 debug_obj.assert(numel(fhist) == maxfhist, "SIZE(FHIST) == MAXFHIST", srname);
                 debug_obj.assert(size(xhist, 1) == n && size(xhist, 2) == maxxhist, ...
                                  "SIZE(XHIST) == [N, MAXXHIST]", srname);
-                debug_obj.assert(~any(infnan_obj.is_nan_sp(xhist(:, 1:min(nf, maxxhist))), ...
-                                      'all'), "XHIST does not contain NaN", srname);
+                debug_obj.assert(~any(isnan(xhist(:, 1:min(nf, maxxhist))), 'all'), ...
+                                 "XHIST does not contain NaN", srname);
                 % The last calculated X can be Inf (finite + finite can be Inf numerically).
                 for k = 1:min(nf, maxxhist)
                     debug_obj.assert(all(xhist(:, k) >= xl, 'all') ...
@@ -319,37 +278,22 @@ classdef initialize_bobyqa_mod
             % at XBASE + XPT(:, KOPT) is GOPT; its Hessian is HQ + sum_{K=1}^NPT PQ(K)*XPT(:, K)*XPT(:, K)'.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
 
 
-            % Inputs
-            % IJ(2, MAX(0_IK, NPT-2*N-1_IK))
-            % FVAL(NPT)
-            % XPT(N, NPT)
 
-            % Outputs
-            % GOPT(N)
-            % HQ(N, N)
-            % PQ(NPT)
 
-            % Local variables
             srname = "INITQ";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
-                debug_obj.assert(numel(fval) == npt ...
-                                 && ~any(infnan_obj.is_nan_sp(fval) ...
-                                         | infnan_obj.is_posinf_sp(fval), 'all'), ...
+                debug_obj.assert(numel(fval) == npt && ~any(isnan(fval) | fval == Inf, 'all'), ...
                                  "SIZE(FVAL) == NPT and FVAL is not NaN or +Inf", srname);
                 debug_obj.assert(size(ij, 1) == 2 && size(ij, 2) == max(0, npt - 2 * n - 1), ...
                                  "SIZE(IJ) == [2, NPT - 2*N - 1]", srname);
@@ -359,12 +303,8 @@ classdef initialize_bobyqa_mod
                 debug_obj.assert(numel(gopt) == n, "SIZE(GOPT) = N", srname);
                 debug_obj.assert(size(hq, 1) == n && size(hq, 2) == n, "SIZE(HQ) = [N, N]", srname);
                 debug_obj.assert(numel(pq) == npt, "SIZE(PQ) = NPT", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             fbase = fval(1); % FBASE is the function value at XBASE.
 
@@ -385,16 +325,12 @@ classdef initialize_bobyqa_mod
             % Set the diagonal of HQ by the three-point interpolation. If we do this before the revision of
             % GOPT(1:NDIAG), we can avoid the calculation of FVAL(K + 1) - FBASE) / RHOBEG. But we prefer to
             % decouple the initialization of GOPT and HQ. We are not concerned by this amount of flops.
-            hq(:) = consts_obj.ZERO;
+            hq(:) = 0.0;
             for k = 1:ndiag
                 hq(k, k) = ...
-                    consts_obj.TWO ...
-                    * ((fval(k + 1) - fbase) / xa(k) - (fval(n + k + 1) - fbase) / xb(k)) ...
+                    2.0 * ((fval(k + 1) - fbase) / xa(k) - (fval(n + k + 1) - fbase) / xb(k)) ...
                     / (xa(k) - xb(k));
             end
-            %%MATLAB:
-            %%hdiag = 2*((fval(2 : ndiag+1) - fbase) / xa - (fval(n+2 : n+ndiag+1) - fbase) / xb) / (xa-xb)
-            %%hq(1:ndiag, 1:ndiag) = diag(hdiag)
 
             % When NPT > 2*N + 1, set the off-diagonal entries of HQ.
             for k = 1:npt - 2 * n - 1
@@ -412,21 +348,16 @@ classdef initialize_bobyqa_mod
                 gopt = gopt + linalg_obj.matprod21(hq, xpt(:, kopt));
             end
 
-            pq(:) = consts_obj.ZERO;
+            pq(:) = 0.0;
 
             if nargout >= 4
-                if any(infnan_obj.is_nan_sp(gopt), 'all') || any(infnan_obj.is_nan_sp(hq), 'all')
+                if any(isnan(gopt), 'all') || any(isnan(hq), 'all')
                     info = infos_obj.NAN_INF_MODEL;
                 else
                     info = infos_obj.INFO_DFT;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(numel(gopt) == n, "SIZE(GOPT) = N", srname);
                 debug_obj.assert(size(hq, 1) == n && linalg_obj.issymmetric(hq), ...
@@ -443,31 +374,20 @@ classdef initialize_bobyqa_mod
             % paper (see also (3.12) of the NEWUOA paper).
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             infos_obj = prima_mat.common.infos_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             %use, non_intrinsic :: powalg_mod, only : errh
 
 
-            % Inputs
-            % IJ(2, MAX(0_IK, NPT-2*N-1_IK))
-            % XPT(N, NPT)
 
-            % Outputs
-            % BMAT(N, NPT + N)
-            % ZMAT(NPT, NPT - N - 1)
 
-            % Local variables
             srname = "INITH";
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(size(ij, 1) == 2 && size(ij, 2) == max(0, npt - 2 * n - 1), ...
@@ -475,16 +395,12 @@ classdef initialize_bobyqa_mod
                 debug_obj.assert(all(ij >= 1 & ij <= n, 'all'), "1 <= IJ <= N", srname);
                 debug_obj.assert(all(ij(1, :).' ~= ij(2, :).', 'all'), "IJ(1, :) /= IJ(2, :)", ...
                                  srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(bmat, 1) == n && size(bmat, 2) == npt + n, ...
                                  "SIZE(BMAT)==[N, NPT+N]", srname);
                 debug_obj.assert(size(zmat, 1) == npt && size(zmat, 2) == npt - n - 1, ...
                                  "SIZE(ZMAT) == [NPT, NPT - N - 1]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Some values to be used for setting BMAT and ZMAT.
             rhobeg = max(abs(xpt(:, 2))); % Read RHOBEG from XPT. Note that XPT(:, 1) = 0.
@@ -495,47 +411,42 @@ classdef initialize_bobyqa_mod
             xa = linalg_obj.diag(xpt(:, 2:ndiag + 1));
             xb = linalg_obj.diag(xpt(:, n + 2:n + ndiag + 1));
 
-            bmat(:) = consts_obj.ZERO;
+            bmat(:) = 0.0;
             % Set BMAT(1 : NDIAG, :)
             bmat(1:ndiag, 1) = -(xa + xb) ./ (xa .* xb);
             for k = 1:ndiag
-                bmat(k, k + n + 1) = -consts_obj.HALF / xpt(k, k + 1);
+                bmat(k, k + n + 1) = -0.5 / xpt(k, k + 1);
                 bmat(k, k + 1) = -bmat(k, 1) - bmat(k, k + n + 1);
             end
             % Set BMAT(NDIAG+1 : N, :)
             for k = ndiag + 1:n
-                bmat(k, 1) = -consts_obj.ONE / xpt(k, k + 1);
+                bmat(k, 1) = -1.0 / xpt(k, k + 1);
                 bmat(k, k + 1) = -bmat(k, 1);
-                bmat(k, npt + k) = -consts_obj.HALF * rhosq;
+                bmat(k, npt + k) = -0.5 * rhosq;
             end
 
-            zmat(:) = consts_obj.ZERO;
+            zmat(:) = 0.0;
             % Set ZMAT(:, 1 : NDIAG)
-            zmat(1, 1:ndiag) = fortran.sqrt(consts_obj.TWO) ./ (xa .* xb);
+            zmat(1, 1:ndiag) = fortran.sqrt(2.0) ./ (xa .* xb);
             for k = 1:ndiag
-                zmat(k + 1, k) = -zmat(1, k) - fortran.sqrt(consts_obj.HALF) / rhosq;
-                zmat(k + n + 1, k) = fortran.sqrt(consts_obj.HALF) / rhosq;
+                zmat(k + 1, k) = -zmat(1, k) - fortran.sqrt(0.5) / rhosq;
+                zmat(k + n + 1, k) = fortran.sqrt(0.5) / rhosq;
             end
             % Set ZMAT(:, NDIAG+1 : NPT-N-1)
             for k = ndiag + 1:npt - n - 1
-                zmat(1, k) = consts_obj.ONE / rhosq;
-                zmat(k + n + 1, k) = consts_obj.ONE / rhosq;
-                zmat(ij(:, k - n) + 1, k) = -consts_obj.ONE / rhosq;
+                zmat(1, k) = 1.0 / rhosq;
+                zmat(k + n + 1, k) = 1.0 / rhosq;
+                zmat(ij(:, k - n) + 1, k) = -1.0 / rhosq;
             end
 
             if nargout >= 3
-                if any(infnan_obj.is_nan_sp(bmat), 'all') || any(infnan_obj.is_nan_sp(zmat), 'all')
+                if any(isnan(bmat), 'all') || any(isnan(zmat), 'all')
                     info = infos_obj.NAN_INF_MODEL;
                 else
                     info = infos_obj.INFO_DFT;
                 end
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(size(bmat, 1) == n && size(bmat, 2) == npt + n, ...
                                  "SIZE(BMAT)==[N, NPT+N]", srname);

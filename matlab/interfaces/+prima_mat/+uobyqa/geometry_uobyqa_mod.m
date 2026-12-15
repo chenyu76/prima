@@ -41,44 +41,30 @@ classdef geometry_uobyqa_mod
             % landscape of the function sufficiently.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
-            % D(N)
-            % PL(NPT-1, NPT)
-            % XPT(N, NPT)
 
-            % Outputs
 
-            % Local variables
             srname = "SETDROP_TR";
             distsq = NaN(size(xpt, 2), 1);
             vlag = NaN(size(xpt, 2), 1);
 
-            % Sizes
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1 && npt >= n + 2, "N >= 1, NPT >= N + 2", srname);
                 debug_obj.assert(kopt >= 1 && kopt <= npt, "1 <= KOPT <= NPT", srname);
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
                 debug_obj.assert(size(pl, 1) == npt - 1 && size(pl, 2) == npt, ...
                                  "SIZE(PL)==[NPT - 1, NPT]", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Calculate the distance squares between the interpolation points and the "optimal point". When
             % identifying the optimal point, it is reasonable to take into account the new trust-region trial
@@ -96,13 +82,11 @@ classdef geometry_uobyqa_mod
             % corrected in our implementation of LINCOA, yet it does not boost the performance.
             if ximproved
                 distsq(:) = fortran.sum(fortran.power(xpt - (xpt(:, kopt) + d), 2), 1);
-                %%MATLAB: distsq = sum((xpt - (xpt(:, kopt) + d)).^2)  % d should be a column! Implicit expansion
             else
                 distsq(:) = fortran.sum(fortran.power(xpt - xpt(:, kopt), 2), 1);
-                %%MATLAB: distsq = sum((xpt - xpt(:, kopt)).^2)  % Implicit expansion
             end
 
-            weight = fortran.power(max(consts_obj.ONE, distsq ./ fortran.power(rho, 2)), 4);
+            weight = fortran.power(max(1.0, distsq ./ fortran.power(rho, 2)), 4);
             % Other possible definitions of WEIGHT.
             % %weight = max(ONE, distsq / rho**2)**3.5_RP ! ! No better than power 4.
             % %weight = max(ONE, distsq / delta**2)**3.5_RP  ! Not better than DISTSQ/RHO**2.
@@ -127,11 +111,11 @@ classdef geometry_uobyqa_mod
 
             % If the new F is not better than FVAL(KOPT), we set SCORE(KOPT) = -1 to avoid KNEW = KOPT.
             if ~ximproved
-                score(kopt) = -consts_obj.ONE;
+                score(kopt) = -1.0;
             end
 
             % SCORE(K) is NaN implies VLAG(K) is NaN, but we want ABS(VLAG) to be big. So we exclude such K.
-            score(linalg_obj.trueloc(infnan_obj.is_nan_sp(score))) = -consts_obj.ONE;
+            score(linalg_obj.trueloc(isnan(score))) = -1.0;
 
             knew = 0;
             % It makes almost no difference if we change the IF below to `IF (ANY(SCORE>0))`, which is used
@@ -139,7 +123,6 @@ classdef geometry_uobyqa_mod
             if any(score > 1, 'all') ...
                || ximproved && any(score > 0, 'all') % Powell's UOBYQA and NEWUOA code
                 knew = fortran.maxloc(score, 'dim', 1);
-                %%MATLAB: [~, knew] = max(score);
             end
 
             % Powell's code does not include the following instructions. With Powell's code, if VLAG consists of
@@ -151,11 +134,6 @@ classdef geometry_uobyqa_mod
                 knew = fortran.maxloc(distsq, 'dim', 1);
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
                 debug_obj.assert(knew >= 0 && knew <= npt, "0 <= KNEW <= NPT", srname);
                 debug_obj.assert(knew ~= kopt || ximproved, ...
@@ -190,22 +168,15 @@ classdef geometry_uobyqa_mod
             % N.B.: In Powell's UOBYQA code, DELBAR = RHO. We take the DELBAR of NEWUOA, which works better.
             %--------------------------------------------------------------------------------------------------%
 
-            % Common modules
             consts_obj = prima_mat.common.consts_mod();
             debug_obj = prima_mat.common.debug_mod();
-            infnan_obj = prima_mat.common.infnan_mod();
             linalg_obj = prima_mat.common.linalg_mod();
             powalg_obj = prima_mat.common.powalg_mod();
 
 
-            % Inputs
-            % PL(NPT-1, NPT)
-            % XPT(N, NPT)
 
-            % Outputs
-            d = NaN(size(xpt, 1), 1); % D(N)
+            d = NaN(size(xpt, 1), 1);
 
-            % Local variables
             srname = "GEOSTEP";
             g = NaN(size(xpt, 1), 1);
             h = NaN(size(xpt, 1));
@@ -213,11 +184,9 @@ classdef geometry_uobyqa_mod
             vlag = NaN(size(xpt, 2), 1);
             vlagc = NaN(size(xpt, 2), 1);
 
-            % Sizes.
             n = size(xpt, 1);
             npt = size(xpt, 2);
 
-            % Preconditions.
             if consts_obj.DEBUGGING
                 debug_obj.assert(n >= 1, "N >= 1", srname);
                 debug_obj.assert(npt == (n + 1) * (n + 2) / 2, "NPT = (N+1)(N+2)/2", srname);
@@ -227,12 +196,8 @@ classdef geometry_uobyqa_mod
                 debug_obj.assert(delbar > 0, "DELBAR > 0", srname);
                 debug_obj.assert(size(pl, 1) == npt - 1 && size(pl, 2) == npt, ...
                                  "SIZE(PL) == [NPT-1, NPT]", srname);
-                debug_obj.assert(all(infnan_obj.is_finite_sp(xpt), 'all'), "XPT is finite", srname);
+                debug_obj.assert(all(isfinite(xpt), 'all'), "XPT is finite", srname);
             end
-
-            %====================%
-            % Calculation starts %
-            %====================%
 
             % Read XOPT.
             xopt = xpt(:, kopt);
@@ -246,7 +211,7 @@ classdef geometry_uobyqa_mod
             ghg = linalg_obj.inprod(g, linalg_obj.matprod21(h, g));
 
             % Calculate the Cauchy step as a backup. Powell's code does not have this, and D may be 0 or NaN.
-            if gg > 0 && infnan_obj.is_finite_sp(gg)
+            if gg > 0 && isfinite(gg)
                 dcauchy = delbar / fortran.sqrt(gg) * g;
                 if ghg < 0
                     dcauchy = -dcauchy;
@@ -255,8 +220,7 @@ classdef geometry_uobyqa_mod
                 dcauchy = xpt(:, knew) - xopt;
                 scaling = delbar / linalg_obj.p_norm(dcauchy);
                 dcauchy = ...
-                    max(0.6 * scaling, min(consts_obj.HALF, scaling)) ...
-                    * dcauchy; % 0.6: ensure |D| > DELBAR/2
+                    max(0.6 * scaling, min(0.5, scaling)) * dcauchy; % 0.6: ensure |D| > DELBAR/2
                 if linalg_obj.inprod(g, dcauchy) ...
                    * linalg_obj.inprod(dcauchy, linalg_obj.matprod21(h, dcauchy)) < 0
                     dcauchy = -dcauchy;
@@ -264,8 +228,7 @@ classdef geometry_uobyqa_mod
             end
 
             % Return if H or G contains NaN or H is zero. Powell's code does not do this.
-            if any(infnan_obj.is_nan_sp(h), 'all') || any(infnan_obj.is_nan_sp(g), 'all') ...
-               || all(abs(h) <= 0, 'all')
+            if any(isnan(h), 'all') || any(isnan(g), 'all') || all(abs(h) <= 0, 'all')
                 d = dcauchy;
                 return
             end
@@ -300,7 +263,7 @@ classdef geometry_uobyqa_mod
                 v = scaling * v;
                 vhv = scaling * scaling * vhv;
                 vhd = scaling * dd;
-                temp = consts_obj.HALF * (dhd - vhv);
+                temp = 0.5 * (dhd - vhv);
                 if dhd + vhv < 0
                     d = ...
                         vhd * v ...
@@ -336,8 +299,7 @@ classdef geometry_uobyqa_mod
 
             if ~(gnorm * dd > 5.0e-3 * delbar * abs(dhd) && vv > 1.0e-4 * dd)
                 % It may happen that D = 0 due to overflow in DD, which is used to define SCALING.
-                if fortran.sum(abs(d), 'all') <= 0 ...
-                   || ~infnan_obj.is_finite_sp(fortran.sum(abs(d), 'all'))
+                if fortran.sum(abs(d), 'all') <= 0 || ~isfinite(fortran.sum(abs(d), 'all'))
                     d = dcauchy;
                 end
                 return
@@ -354,10 +316,10 @@ classdef geometry_uobyqa_mod
             vhv = vhv / vv;
             if abs(vhg) <= 1.0e-2 * max(abs(ghg), abs(vhv))
                 vmu = ghg - vhv;
-                wcos = consts_obj.ONE;
-                wsin = consts_obj.ZERO;
+                wcos = 1.0;
+                wsin = 0.0;
             else
-                temp = consts_obj.HALF * (ghg - vhv);
+                temp = 0.5 * (ghg - vhv);
                 if temp < 0
                     vmu = temp - fortran.sqrt(fortran.power(temp, 2) + fortran.power(vhg, 2));
                 else
@@ -378,20 +340,18 @@ classdef geometry_uobyqa_mod
             % possibilities that is optimal.
             dlin = wcos * gnorm / delbar;
             vlin = -wsin * gnorm / delbar;
-            tempa = abs(dlin) + consts_obj.HALF * abs(vmu + vhv);
-            tempb = abs(vlin) + consts_obj.HALF * abs(ghg - vmu);
-            tempc = ...
-                fortran.sqrt(consts_obj.HALF) * (abs(dlin) + abs(vlin)) ...
-                + consts_obj.QUART * abs(ghg + vhv);
+            tempa = abs(dlin) + 0.5 * abs(vmu + vhv);
+            tempb = abs(vlin) + 0.5 * abs(ghg - vmu);
+            tempc = fortran.sqrt(0.5) * (abs(dlin) + abs(vlin)) + 0.25 * abs(ghg + vhv);
             if tempa >= tempb && tempa >= tempc
                 if dlin * (vmu + vhv) < 0
                     tempd = -delbar;
                 else
                     tempd = delbar;
                 end
-                tempv = consts_obj.ZERO;
+                tempv = 0.0;
             elseif tempb >= tempc
-                tempd = consts_obj.ZERO;
+                tempd = 0.0;
                 if vlin * (ghg - vmu) < 0
                     tempv = -delbar;
                 else
@@ -399,14 +359,14 @@ classdef geometry_uobyqa_mod
                 end
             else
                 if dlin * (ghg + vhv) < 0
-                    tempd = -fortran.sqrt(consts_obj.HALF) * delbar;
+                    tempd = -fortran.sqrt(0.5) * delbar;
                 else
-                    tempd = fortran.sqrt(consts_obj.HALF) * delbar;
+                    tempd = fortran.sqrt(0.5) * delbar;
                 end
                 if vlin * (ghg + vhv) < 0
-                    tempv = -fortran.sqrt(consts_obj.HALF) * delbar;
+                    tempv = -fortran.sqrt(0.5) * delbar;
                 else
-                    tempv = fortran.sqrt(consts_obj.HALF) * delbar;
+                    tempv = fortran.sqrt(0.5) * delbar;
                 end
             end
             d = tempd * d + tempv * v;
@@ -415,23 +375,17 @@ classdef geometry_uobyqa_mod
             % entries of VLAG and VLAGC are needed.
             vlag(:) = powalg_obj.calvlag_qint(pl, d, xopt, kopt);
             vlagc(:) = powalg_obj.calvlag_qint(pl, dcauchy, xopt, kopt);
-            if abs(vlagc(knew)) > consts_obj.TWO * abs(vlag(knew)) ...
-               || infnan_obj.is_nan_sp(vlag(knew))
+            if abs(vlagc(knew)) > 2.0 * abs(vlag(knew)) || isnan(vlag(knew))
                 d = dcauchy;
             end
 
-            %====================%
-            %  Calculation ends  %
-            %====================%
-
-            % Postconditions
             if consts_obj.DEBUGGING
-                debug_obj.assert(numel(d) == n && all(infnan_obj.is_finite_sp(d), 'all'), ...
+                debug_obj.assert(numel(d) == n && all(isfinite(d), 'all'), ...
                                  "SIZE(D) == N, D is finite", srname);
                 % In theory, ||D|| = DELBAR. Considering rounding errors, we check that DELBAR/2 < ||D|| < 2*DELBAR.
                 % It is crucial to ensure that the geometry step is nonzero.
-                debug_obj.assert(linalg_obj.p_norm(d) > consts_obj.HALF * delbar ...
-                                 && linalg_obj.p_norm(d) < consts_obj.TWO * delbar, ...
+                debug_obj.assert(linalg_obj.p_norm(d) > 0.5 * delbar ...
+                                 && linalg_obj.p_norm(d) < 2.0 * delbar, ...
                                  "DELBAR/2 < ||D|| < 2*DELBAR", srname);
             end
         end

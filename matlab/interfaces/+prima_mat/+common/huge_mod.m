@@ -22,8 +22,6 @@ classdef huge_mod
         function varargout = huge_value(obj, varargin)
             if numel(varargin) == 1
                 [varargout{1:nargout}] = obj.huge_value_sp();
-            elseif numel(varargin) == 1
-                [varargout{1:nargout}] = obj.huge_value_dp();
             else
                 [varargout{1:nargout}] = obj.huge_value_qp();
             end
@@ -34,7 +32,7 @@ classdef huge_mod
             y = realmax;
         end
 
-        function y = huge_value_dp(~)
+        function y = huge_value_dp(~, x)
             y = realmax;
         end
 
